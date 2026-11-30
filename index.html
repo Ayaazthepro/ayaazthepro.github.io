@@ -2605,8 +2605,8 @@ const PKI = {}, PKB = new Map();
 const pkIndex = s => PKI[s] || (PKI[s] = fetch(`bank/${s}.pk.json`).then(r => r.ok ? r.json() : null).catch(() => null));
 async function pkBuf(url) {
   if (PKB.has(url)) return PKB.get(url);
-  const p = (async () => { let r = null; try { r = await (await caches.open('amg-pack-v1')).match(url); } catch (e) {}
-    if (!r) { r = await fetch(url); if (!r.ok) throw new Error('pack'); try { (await caches.open('amg-pack-v1')).put(url, r.clone()); } catch (e) {} }
+  const p = (async () => { let r = null; try { r = await (await caches.open('amg-pack-v2')).match(url); } catch (e) {}
+    if (!r) { r = await fetch(url); if (!r.ok) throw new Error('pack'); try { (await caches.open('amg-pack-v2')).put(url, r.clone()); } catch (e) {} }
     return r.arrayBuffer(); })();
   PKB.set(url, p); p.catch(() => PKB.delete(url)); while (PKB.size > 4) PKB.delete(PKB.keys().next().value); return p;
 }
@@ -3494,7 +3494,7 @@ ACT.dl = async el => {
   const s = el.dataset.s; el.disabled = true; const b = await loadBank(s);
   const ix = await A.pkIndex(s);
   if (ix) { // GitHub build: download the chapter packs
-    const c = await caches.open('amg-pack-v1'); const t = $('#dlt-' + s), bi = $('#dlb-' + s + ' i'); const list = ix.packs.map(p => `q/${s}/${p}`);
+    const c = await caches.open('amg-pack-v2'); const t = $('#dlt-' + s), bi = $('#dlb-' + s + ' i'); const list = ix.packs.map(p => `q/${s}/${p}`);
     let done = 0, fail = 0; const tot = list.length;
     const work = async () => { while (list.length) { const u = list.pop(); try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); else fail++; } } catch (e) { fail++; } done++; t.textContent = `${done} / ${tot} packs saved${fail ? ` · ${fail} failed` : ''}`; bi.style.width = pct(done, tot) + '%'; } };
     await Promise.all([...Array(3)].map(work)); t.textContent = fail ? `Done with ${fail} failures — try again on a better connection` : `Ready offline ✓ · all ${b.q.length} questions`; el.disabled = false; A.buzz(30); return;

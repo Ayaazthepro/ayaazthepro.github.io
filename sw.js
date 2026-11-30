@@ -1,5 +1,5 @@
 // JEE TRACKER service worker (GitHub build) — shell precached; question images are served out of chapter packs.
-const SHELL='amg-shell-b634719666', PKC='amg-pack-v1';
+const SHELL='amg-shell-c62d715c04', PKC='amg-pack-v2';
 const ASSETS=["./", "./index.html", "./manifest.webmanifest", "./bank/p.json", "./bank/c.json", "./bank/m.json", "./fonts/display-black-italic.woff", "./fonts/display-bold.woff", "./fonts/inter-Bold.woff", "./fonts/inter-Regular.woff", "./fonts/inter-SemiBold.woff", "./fonts/termes-bold.woff", "./icons/apple-touch-icon.png", "./icons/favicon-64.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/logo-96.png", "./icons/maskable-512.png", "./bank/p.pk.json", "./bank/c.pk.json", "./bank/m.pk.json"];
 const MIME={webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml'};
 const IDX={}, BUF=new Map();
@@ -20,7 +20,7 @@ async function img(u){
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{
   const ks=await caches.keys();
-  await Promise.all(ks.filter(k=>(k.startsWith('amg-shell-')&&k!==SHELL)||k.startsWith('jee-prep-desk')||k==='amg-q-v1').map(k=>caches.delete(k)));
+  await Promise.all(ks.filter(k=>(k.startsWith('amg-shell-')&&k!==SHELL)||k.startsWith('jee-prep-desk')||k==='amg-q-v1'||k==='amg-pack-v1').map(k=>caches.delete(k)));
   try{ const keep=new Set(); for(const s of 'pcm'){ const ix=await (await caches.open(SHELL)).match('./bank/'+s+'.pk.json').then(r=>r.json()); ix.packs.forEach(p=>keep.add('/q/'+s+'/'+p)); }
        const c=await caches.open(PKC); for(const r of await c.keys()){ const p=new URL(r.url).pathname; if(![...keep].some(k=>p.endsWith(k))) await c.delete(r); } }catch(err){}
   await self.clients.claim();
