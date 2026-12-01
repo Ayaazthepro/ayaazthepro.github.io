@@ -513,6 +513,75 @@ svg[stroke="currentColor"] { stroke-width: 1.55; }
 .donepop .dmark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: dmk .35s .4s ease-out forwards; }
 @keyframes dmk { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .donepop .dmark circle, .donepop .dmark path { animation: none; stroke-dashoffset: 0; } }
+
+/* ===== speedometer gauges (Settings → Gauges: needle | led | arc) ===== */
+.gauge { position: relative; width: var(--s, 64px); height: var(--s, 64px); flex: 0 0 auto; }
+.gauge svg { width: 100%; height: 100%; overflow: visible; }
+.gauge path, .gauge line { fill: none; stroke-linecap: round; }
+.gtrack { stroke: rgba(255, 255, 255, .08); stroke-width: 4; }
+.gval { stroke: var(--rc, var(--teal)); stroke-width: 4; transition: stroke-dashoffset 1.3s var(--ease); filter: drop-shadow(0 0 4px var(--rc, var(--teal))); }
+.gticks .tk { stroke: rgba(211, 244, 241, .3); stroke-width: 1.1; }
+.gticks .tk.big { stroke: rgba(211, 244, 241, .75); stroke-width: 1.8; }
+.gneedle { transform-box: view-box; transform-origin: 50px 50px; transform: rotate(var(--ga)); transition: transform 1.4s cubic-bezier(.3, 1.35, .5, 1); }
+.gneedle line { stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 4px var(--rc, var(--teal))); }
+.gneedle circle { fill: #071416; stroke: var(--rc, var(--teal)); stroke-width: 2.2; filter: drop-shadow(0 0 5px var(--rc, var(--teal))); }
+.gleds .led { stroke: rgba(255, 255, 255, .07); stroke-width: 9; stroke-linecap: round; }
+.gleds .led.on { stroke: var(--rc, var(--teal)); filter: drop-shadow(0 0 4px var(--rc, var(--teal))); }
+.gauge.lit .gleds .led.on { animation: ledon .35s both; animation-delay: calc(var(--li) * 45ms); }
+@keyframes ledon { from { opacity: .12; } to { opacity: 1; } }
+.glbl { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; line-height: 1.05; pointer-events: none; }
+.glbl b { font: 900 italic calc(var(--s, 64px) * .2) var(--race); color: #fff; text-shadow: 0 0 12px var(--rc, var(--teal)); }
+.glbl span { font-size: max(10px, calc(var(--s, 64px) * .1)); color: var(--txt3); font-weight: 700; letter-spacing: .04em; }
+:root:not([data-gauge="led"]):not([data-gauge="arc"]) .gleds { display: none; }
+:root[data-gauge="led"] .gtrack, :root[data-gauge="led"] .gval, :root[data-gauge="led"] .gticks, :root[data-gauge="led"] .gneedle { display: none; }
+:root[data-gauge="arc"] .gticks, :root[data-gauge="arc"] .gneedle, :root[data-gauge="arc"] .gleds { display: none; }
+:root[data-gauge="arc"] .gtrack, :root[data-gauge="arc"] .gval { stroke-width: 9; }
+:root[data-gauge="led"] .glbl, :root[data-gauge="arc"] .glbl { bottom: auto; top: 50%; transform: translateY(-50%); }
+.gaugerow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.gcell { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
+.gcell .gauge:last-child { margin-top: 6px; }
+@media (max-width: 380px) { .gaugerow { gap: 4px; } }
+
+/* ===== soft rounded start triangle (Settings → Start buttons: fill | line | chip) ===== */
+svg.ic-play { width: 18px; height: 18px; flex: 0 0 auto; overflow: visible; }
+.ic-play .pc { fill: none; stroke: none; }
+.ic-play .pt { fill: currentColor; stroke: none; }
+:root[data-play="line"] .ic-play .pt { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+:root[data-play="chip"] .ic-play .pc { fill: currentColor; fill-opacity: .16; stroke: currentColor; stroke-opacity: .55; stroke-width: 1.3; }
+:root[data-play="chip"] .ic-play .pt { transform-box: view-box; transform-origin: 12px 12px; transform: translateX(.6px) scale(.6); }
+#planner button[data-act="start"]::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.6 6.3c-.9-.55-2.1.1-2.1 1.15v9.1c0 1.05 1.2 1.7 2.1 1.15l7.4-4.55c.85-.52.85-1.78 0-2.3z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.6 6.3c-.9-.55-2.1.1-2.1 1.15v9.1c0 1.05 1.2 1.7 2.1 1.15l7.4-4.55c.85-.52.85-1.78 0-2.3z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* ===== drop-downs: glowing heading, button and pop-out panel (Settings → Drop-downs: pill | card | line) ===== */
+#planner .card > h2, .sec { text-shadow: 0 0 18px rgba(3, 191, 181, .45); }
+#planner details > summary, details.dd > summary { list-style: none; cursor: pointer; display: block; padding-left: 30px !important; position: relative; transition: border-color .3s, box-shadow .3s, background .3s, color .25s; }
+#planner details > summary::-webkit-details-marker, details.dd > summary::-webkit-details-marker { display: none; }
+#planner details > summary::before, details.dd > summary::before { content: ""; position: absolute; left: 12px; top: 50%; margin-top: -5px; width: 7px; height: 7px; border-right: 2.2px solid var(--teal); border-bottom: 2.2px solid var(--teal); border-radius: 1.5px; transform: rotate(-45deg); transition: transform .35s var(--press-ease); filter: drop-shadow(0 0 4px rgba(3, 191, 181, .8)); }
+#planner details[open] > summary::before, details.dd[open] > summary::before { transform: rotate(45deg); margin-top: -7px; }
+#planner details[open] > summary ~ *, details.dd[open] > summary ~ * { animation: ddpop .38s var(--press-ease) both; transform-origin: top center; }
+@keyframes ddpop { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+/* pill = glowing button + floating glass-free panel */
+:root:not([data-drop="card"]):not([data-drop="line"]) #planner details { margin: 8px 0; }
+:root:not([data-drop="card"]):not([data-drop="line"]) #planner details > summary { padding: 11px 14px; border-radius: 14px; background: var(--n-bg); border: 1px solid var(--n-bd); box-shadow: var(--n-sh); }
+:root:not([data-drop="card"]):not([data-drop="line"]) #planner details[open] > summary { border-color: rgba(3, 191, 181, .75); box-shadow: var(--n-sh), 0 0 22px -6px rgba(3, 191, 181, .7); }
+:root:not([data-drop="card"]):not([data-drop="line"]) #planner details[open] > summary ~ * { margin-top: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(3, 191, 181, .35); background: rgba(3, 191, 181, .05); box-shadow: 0 0 26px -12px rgba(3, 191, 181, .8); }
+/* card = the whole drop-down is a card with a glowing edge */
+:root[data-drop="card"] #planner details { margin: 10px 0; padding: 4px 14px; border-radius: 14px; border: 1px solid var(--n-bd); border-left: 3px solid var(--teal); background: rgba(3, 191, 181, .04); box-shadow: -4px 0 16px -8px rgba(3, 191, 181, .9); transition: box-shadow .3s; }
+:root[data-drop="card"] #planner details > summary { padding: 9px 0; }
+:root[data-drop="card"] #planner details > summary::before, :root[data-drop="line"] #planner details > summary::before { left: 6px; }
+:root[data-drop="card"] #planner details[open] { box-shadow: -4px 0 16px -8px rgba(3, 191, 181, .9), 0 0 26px -10px rgba(3, 191, 181, .7); }
+:root[data-drop="card"] #planner details[open] > summary ~ * { padding-bottom: 10px; }
+/* line = minimal: glowing heading text, thin rule for the panel */
+:root[data-drop="line"] #planner details { margin: 6px 0; }
+:root[data-drop="line"] #planner details > summary { padding: 8px 2px; }
+:root[data-drop="line"] #planner details[open] > summary { color: #fff; text-shadow: 0 0 14px rgba(3, 191, 181, .9); }
+:root[data-drop="line"] #planner details[open] > summary ~ * { margin: 2px 0 8px 3px; padding: 6px 0 6px 14px; border-left: 2px solid rgba(3, 191, 181, .6); box-shadow: -6px 0 12px -10px rgba(3, 191, 181, .9); }
+/* select menus as glowing buttons */
+select.inp, #planner select:not(.kindsel) { appearance: none; -webkit-appearance: none; padding-right: 34px; border-radius: 12px; border: 1px solid var(--n-bd); background: var(--n-bg); box-shadow: var(--n-sh); color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2303BFB5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"), var(--n-bg); background-repeat: no-repeat; background-position: right 10px center, 0 0; background-size: 16px, auto; }
+select.inp:focus, #planner select:focus { outline: none; border-color: rgba(3, 191, 181, .8); box-shadow: var(--n-sh), 0 0 20px -6px rgba(3, 191, 181, .75); }
+select option { background: #062224; color: #fff; }
 </style>
 <style>#planner{
   --bg: #f3f5fa; --surface: #ffffff; --surface2: #eef1f8; --ink: #0b1220; --muted: #3f4a5e; --line: #d5dbe8;
@@ -2567,7 +2636,7 @@ const IC = {
   next: I('<path d="M9 18l6-6-6-6"/>'),
   clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   reset: I('<path d="M4 4v6h6"/><path d="M20 12a8 8 0 00-14.3-5L4 10"/><path d="M20 20v-6h-6"/><path d="M4 12a8 8 0 0014.3 5l1.7-3"/>'),
-  play: I('<path d="M7 4l13 8-13 8z"/>'),
+  play: '<svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><circle class="pc" cx="12" cy="12" r="10.5"/><path class="pt" d="M9.6 6.3c-.9-.55-2.1.1-2.1 1.15v9.1c0 1.05 1.2 1.7 2.1 1.15l7.4-4.55c.85-.52.85-1.78 0-2.3z"/></svg>',
   pause: I('<path d="M8 5v14"/><path d="M16 5v14"/>'),
   stop: I('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
   exit: I('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>'),
@@ -2632,7 +2701,7 @@ document.addEventListener('error', ev => {
   im.dataset.pk = '1'; pkBlob(src).then(b => { if (b) im.src = URL.createObjectURL(b); }).catch(() => {});
 }, true);
 A.pkIndex = pkIndex;
-A.applyLook = () => { const d = document.documentElement.dataset, st = (ST && ST.set) || {}; d.look = st.look || 'matte'; d.icons = st.icons || 'line'; };
+A.applyLook = () => { const d = document.documentElement.dataset, st = (ST && ST.set) || {}; d.look = st.look || 'matte'; d.icons = st.icons || 'line'; d.gauge = st.gauge || 'needle'; d.play = st.play || 'fill'; d.drop = st.drop || 'pill'; };
 
 async function loadBank(s) {
   if (BANK[s]) return BANK[s];
@@ -2696,9 +2765,23 @@ function chStats(s, ci) { const b = BANK[s]; if (!b) return { n: 0, att: 0, ok: 
 Object.assign(A, { dayCounts, solvedStats, streak, chStats });
 
 /* ---------- UI helpers ---------- */
-const ring = (v, s = 64, w = 6, col, label) => { const r = (s - w) / 2, c = 2 * Math.PI * r; return `<div class="ringwrap" style="--s:${s}px;${col ? `--rc:${col}` : ''}"><svg viewBox="0 0 ${s} ${s}"><circle class="bgc" cx="${s / 2}" cy="${s / 2}" r="${r}" stroke-width="${w}"/><circle class="fg" cx="${s / 2}" cy="${s / 2}" r="${r}" stroke-width="${w}" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c * (1 - Math.min(1, v / 100))}"/></svg><div class="lbl">${label != null ? label : Math.round(v) + '%'}</div></div>`; };
+/* speedometer gauge (240° sweep): needle + ticks, LED segments and a glowing arc are all drawn;
+   Settings → Gauges picks which parts show (html[data-gauge] = needle | led | arc) */
+const gauge = (v, s = 64, col, label, sub) => {
+  v = Math.max(0, Math.min(100, +v || 0)); const W = 100, cx = 50, cy = 50, R = 40, a0 = 150, sw = 240;
+  const P = (a, r) => { const t = a * Math.PI / 180; return [(cx + r * Math.cos(t)).toFixed(2), (cy + r * Math.sin(t)).toFixed(2)]; };
+  const arc = r => { const [x0, y0] = P(a0, r), [x1, y1] = P(a0 + sw, r); return `M${x0} ${y0} A${r} ${r} 0 1 1 ${x1} ${y1}`; };
+  let ticks = ''; for (let i = 0; i <= 20; i++) { const a = a0 + sw * i / 20, big = i % 5 === 0; const [x0, y0] = P(a, R - 7), [x1, y1] = P(a, R - (big ? 13 : 10)); ticks += `<line class="tk${big ? ' big' : ''}" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`; }
+  let leds = ''; const N = 16; for (let i = 0; i < N; i++) { const a = a0 + sw * (i + .14) / N, b = a0 + sw * (i + .86) / N; const [x0, y0] = P(a, R), [x1, y1] = P(b, R); leds += `<path class="led${(i + .5) / N * 100 <= v ? ' on' : ''}" style="--li:${i}" d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}"/>`; }
+  return `<div class="gauge" style="--s:${s}px;${col ? `--rc:${col}` : ''}"><svg viewBox="0 0 ${W} ${W}" aria-hidden="true">
+    <path class="gtrack" d="${arc(R)}"/><path class="gval" d="${arc(R)}" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100" data-goff="${100 - v}"/>
+    <g class="gticks">${ticks}</g><g class="gleds">${leds}</g>
+    <g class="gneedle" style="--ga:${a0 - 270}deg" data-ga="${a0 - 270 + sw * v / 100}deg"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R + 9}"/><circle cx="${cx}" cy="${cy}" r="3.6"/></g>
+  </svg><div class="glbl"><b>${label != null ? label : Math.round(v) + '%'}</b>${sub ? `<span>${sub}</span>` : ''}</div></div>`;
+};
+const ring = (v, s = 64, w, col, label) => gauge(v, s, col, label);
 const bar = (v, col) => `<div class="bar"><i data-w="${Math.min(100, v)}%" ${col ? `style="--bc:${col}"` : ''}></i></div>`;
-function animateIn(root) { requestAnimationFrame(() => requestAnimationFrame(() => { $$('.ringwrap .fg[data-off]', root).forEach(c => c.style.strokeDashoffset = c.dataset.off); $$('.bar i[data-w]', root).forEach(i => i.style.width = i.dataset.w); $$('[data-count]', root).forEach(countUp); })); }
+function animateIn(root) { requestAnimationFrame(() => requestAnimationFrame(() => { $$('.ringwrap .fg[data-off]', root).forEach(c => c.style.strokeDashoffset = c.dataset.off); $$('.gauge .gval[data-goff]', root).forEach(c => c.style.strokeDashoffset = c.dataset.goff); $$('.gauge .gneedle[data-ga]', root).forEach(g => g.style.setProperty('--ga', g.dataset.ga)); $$('.gauge', root).forEach(g => g.classList.add('lit')); $$('.bar i[data-w]', root).forEach(i => i.style.width = i.dataset.w); $$('[data-count]', root).forEach(countUp); })); }
 function countUp(el) { const to = Number(el.dataset.count), suf = el.dataset.suf || ''; if (matchMedia('(prefers-reduced-motion: reduce)').matches || !to) { el.textContent = to + suf; return; } const t0 = performance.now(), dur = 900; const f = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e) + suf; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 const segSub = (cur, act) => `<div class="seg" data-seg>${SUBS.map(s => `<button data-a="${act}" data-v="${s}" aria-pressed="${s === cur}"><span class="dot" style="color:${s === cur ? '#021' : SUBJ[s].col}"></span>${SUBJ[s].short}</button>`).join('')}<span class="ind"></span></div>`;
 function placeSeg(root) { $$('[data-seg]', root).forEach(sg => { const btns = $$('button', sg), i = btns.findIndex(b => b.getAttribute('aria-pressed') === 'true'), ind = $('.ind', sg); if (!ind || i < 0) return; const w = btns[0].offsetWidth; ind.style.width = w + 'px'; ind.style.transform = `translateX(${i * w}px)`; }); }
@@ -2890,7 +2973,7 @@ VIEWS.home = {
       <div class="sec" ${st()}>Next on track</div>
       <div class="lst" ${st()}>${evs.length ? evs.map(e => `<a class="evt" href="#/calendar?d=${e.date}" style="text-decoration:none;color:inherit"><span class="cl" style="background:${evColor(e.type)}"></span><div class="bd"><b>${new Date(e.date + 'T12:00').getDate()}</b><small>${MON[new Date(e.date + 'T12:00').getMonth()].toUpperCase()}</small></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div><span class="tag t">${ddiff(today(), e.date) === 0 ? 'TODAY' : 'in ' + ddiff(today(), e.date) + 'd'}</span></a>`).join('') : `<div class="empty">No upcoming tests in your schedule.</div>`}</div>
       <div class="sec" ${st()}>Subjects</div>
-      <div class="grid md3" ${st()}>${SUBS.map(s => { const x = solvedStats(s); return `<div class="gl subcard sub-${s}"><div class="row"><span class="dot" style="color:var(--sub);width:10px;height:10px;box-shadow:0 0 10px var(--sub)"></span><b>${SUBJ[s].name}</b><span class="sp"></span><span class="small muted">${x.acc}% accuracy</span></div><div style="font:900 italic 26px var(--race)">${x.att}<span class="small muted" style="font:600 13px var(--f)"> / ${x.tot.toLocaleString()} solved</span></div>${bar(pct(x.att, x.tot), SUBJ[s].col)}<a class="subbtn" href="#/practice/${s}">${IC.play}Practise ${SUBJ[s].name}</a></div>`; }).join('')}</div>
+      <div class="grid md3" ${st()}>${SUBS.map(s => { const x = solvedStats(s); return `<div class="gl subcard sub-${s}"><div class="row"><span class="dot" style="color:var(--sub);width:10px;height:10px;box-shadow:0 0 10px var(--sub)"></span><b>${SUBJ[s].name}</b><span class="sp"></span><span class="small muted">${x.acc}% accuracy</span></div><div class="row" style="flex-wrap:nowrap;gap:12px;margin:4px 0 2px">${gauge(pct(x.att, x.tot), 96, SUBJ[s].col, pct(x.att, x.tot) + '%', 'done')}<div><div style="font:900 italic 26px var(--race)">${x.att}</div><div class="small muted">of ${x.tot.toLocaleString()} solved</div></div></div><a class="subbtn" href="#/practice/${s}">${IC.play}Practise ${SUBJ[s].name}</a></div>`; }).join('')}</div>
       ${lastMock ? `<div class="sec" ${st()}>Last mock</div><div class="gl" ${st()}><div class="row"><div style="font:900 italic 30px var(--race)">${lastMock.res.score}<span class="small muted" style="font:600 14px var(--f)"> / ${lastMock.res.max}</span></div><span class="sp"></span><span class="tag t">${lastMock.res.acc}% accuracy</span></div><div class="small muted">${esc(lastMock.title)} · ${new Date(lastMock.end).toLocaleDateString()}</div><a class="btn sm" style="margin-top:12px" href="#/result/${lastMock.id}">${IC.chart}View analysis</a></div>` : ''}
       <div class="grid g2" ${st('margin-top:14px')}><a class="btn pri" href="#/mock">${IC.flag}Start a mock</a><a class="btn" href="#today">${IC.plan}Today's plan</a></div>
     </div>`;
@@ -3414,7 +3497,7 @@ VIEWS.stats = {
     const mocks = Object.values(ST.mocks).filter(m => m.done).sort((a, b) => a.end - b.end);
     const avgMock = mocks.length ? Math.round(mocks.reduce((a, m) => a + pct(m.res.score, m.res.max), 0) / mocks.length) : 0;
     const ws = A.wsub || 'p'; const b = BANK[ws];
-    const wrows = b.chapters.map((c, i) => ({ i, n: c.n, ...chStats(ws, i) })).sort((x, y) => (y.att >= 5) - (x.att >= 5) || x.acc - y.acc || y.att - x.att);
+    const wrows = b.chapters.map((c, i) => ({ i, ...chStats(ws, i), nm: c.n })).sort((x, y) => (y.att >= 5) - (x.att >= 5) || x.acc - y.acc || y.att - x.att);
     const hist = Object.keys(dc).sort().reverse().slice(0, 14);
     // heatmap: 15 weeks
     const start = addD(today(), -(7 * 15 - 1) - ((new Date().getDay() + 6) % 7) + 6);
@@ -3433,12 +3516,12 @@ VIEWS.stats = {
       <div class="sec" ${st()}>Activity · 15 weeks</div>
       <div class="gl" ${st()}><div class="heat">${cells}</div><div class="mini-legend" style="margin-top:10px"><span>Less</span><span><i style="background:rgba(3,191,181,.25);border-radius:3px"></i></span><span><i style="background:rgba(3,191,181,.5);border-radius:3px"></i></span><span><i style="background:rgba(3,191,181,.78);border-radius:3px"></i></span><span><i style="background:var(--teal);border-radius:3px"></i>Target hit</span></div></div>
       <div class="sec" ${st()}>Subjects</div>
-      <div class="gl" ${st()}>${SUBS.map(s => { const x = solvedStats(s); return `<div style="margin:8px 0 14px"><div class="row small"><span class="dot" style="color:${SUBJ[s].col}"></span><b>${SUBJ[s].name}</b><span class="sp"></span><span class="muted">${x.att}/${x.tot} solved · ${x.acc}% accuracy</span></div><div style="margin-top:8px">${bar(x.acc, SUBJ[s].col)}</div></div>`; }).join('')}</div>
+      <div class="gl gaugerow" ${st()}>${SUBS.map(s => { const x = solvedStats(s); return `<div class="gcell">${gauge(pct(x.att, x.tot), 120, SUBJ[s].col, pct(x.att, x.tot) + '%', 'done')}<b>${SUBJ[s].name}</b><span class="tiny muted">${x.att.toLocaleString()} / ${x.tot.toLocaleString()}<br>solved</span>${gauge(x.acc, 84, x.acc < 50 ? 'var(--bad)' : x.acc < 70 ? 'var(--warn)' : 'var(--ok)', x.acc + '%', 'accuracy')}</div>`; }).join('')}</div>
       <div class="sec" ${st()}>Mock score trend</div>
       <div class="gl" ${st()}>${pts.length ? `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(3,191,181,.35)"/><stop offset="1" stop-color="rgba(3,191,181,0)"/></linearGradient></defs>${[25, 50, 75].map(v => `<line x1="0" x2="${W}" y1="${H - 14 - (H - 28) * v / 100}" y2="${H - 14 - (H - 28) * v / 100}" stroke="rgba(255,255,255,.06)"/><text x="0" y="${H - 16 - (H - 28) * v / 100}">${v}%</text>`).join('')}${pts.length > 1 ? `<path d="M${pts[0][0]},${H - 14} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${H - 14} Z" fill="url(#ga)"/><path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/>` : ''}${pts.map((p, k) => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="var(--bg)" stroke="var(--teal)" stroke-width="2.5"><title>${esc(mocks.slice(-12)[k].title)}: ${mocks.slice(-12)[k].res.score}/${mocks.slice(-12)[k].res.max}</title></circle>`).join('')}</svg>` : `<div class="small muted">Take a mock to see your trend.</div>`}</div>
       <div class="sec" ${st()}>Weak chapter detector</div>
       <div class="gl" ${st()}>${segSub(ws, 'wsub')}<div class="small muted" style="margin:12px 0">A chapter is rated only after at least 5 attempted questions. Below 50% accuracy = needs practice, 50–70% = improving, 70%+ = strong.</div>
-        <div class="tblwrap"><table class="tbl"><thead><tr><th>Chapter</th><th class="r">Attempted</th><th style="width:28%">Accuracy</th><th>Status</th></tr></thead><tbody>${wrows.map(r => `<tr><td><a href="#/chapter/${ws}/${r.i}" style="color:inherit;text-decoration:none">${esc(r.n)}</a></td><td class="r num">${r.att}/${r.n}</td><td>${r.att ? `${bar(r.acc, r.acc < 50 ? 'var(--bad)' : r.acc < 70 ? 'var(--warn)' : 'var(--ok)')}<span class="tiny muted">${r.acc}%</span>` : '—'}</td><td>${r.att < 5 ? `<span class="tag">Need ${5 - r.att} more</span>` : r.acc < 50 ? '<span class="tag bad">Needs practice</span>' : r.acc < 70 ? '<span class="tag w">Improving</span>' : '<span class="tag ok">Strong</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+        <div class="tblwrap"><table class="tbl"><thead><tr><th>Chapter</th><th class="r">Attempted</th><th style="width:28%">Accuracy</th><th>Status</th></tr></thead><tbody>${wrows.map(r => `<tr><td><a href="#/chapter/${ws}/${r.i}" style="color:inherit;text-decoration:none">${esc(r.nm)}</a></td><td class="r num">${r.att}/${r.n}</td><td>${r.att ? `${bar(r.acc, r.acc < 50 ? 'var(--bad)' : r.acc < 70 ? 'var(--warn)' : 'var(--ok)')}<span class="tiny muted">${r.acc}%</span>` : '—'}</td><td>${r.att < 5 ? `<span class="tag">Need ${5 - r.att} more</span>` : r.acc < 50 ? '<span class="tag bad">Needs practice</span>' : r.acc < 70 ? '<span class="tag w">Improving</span>' : '<span class="tag ok">Strong</span>'}</td></tr>`).join('')}</tbody></table></div></div>
     </div>`;
   }
 };
@@ -3501,6 +3584,9 @@ VIEWS.settings = {
       <div class="sec">Display</div>
       <div class="gl"><div class="chk-row"><label class="chk"><input type="checkbox" data-ch="setb" data-f="darkq" ${s.darkq ? 'checked' : ''}>Dark question cards (inverts the paper)</label><label class="chk"><input type="checkbox" data-ch="setb" data-f="haptic" ${s.haptic !== false ? 'checked' : ''}>Vibration feedback</label></div></div>
       <div class="gl" style="margin-top:10px"><div class="small muted" style="margin-bottom:8px">Look</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['matte', 'Matte 3D'], ['neu', 'Soft neumorphic'], ['flat', 'Flat glow']].map(([k, n]) => `<button class="chip ${(s.look || 'matte') === k ? 'on' : ''}" data-a="setlook" data-k="look" data-v="${k}">${n}</button>`).join('')}</div>
+        <div class="small muted" style="margin:14px 0 8px">Gauges</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['needle', 'Speedometer'], ['led', 'Rev lights'], ['arc', 'Glow arc']].map(([k, n]) => `<button class="chip ${(s.gauge || 'needle') === k ? 'on' : ''}" data-a="setlook" data-k="gauge" data-v="${k}">${n}</button>`).join('')}</div>
+        <div class="small muted" style="margin:14px 0 8px">Start buttons</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['fill', 'Soft solid'], ['line', 'Soft outline'], ['chip', 'In a circle']].map(([k, n]) => `<button class="chip ${(s.play || 'fill') === k ? 'on' : ''}" data-a="setlook" data-k="play" data-v="${k}">${IC.play}${n}</button>`).join('')}</div>
+        <div class="small muted" style="margin:14px 0 8px">Drop-downs</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['pill', 'Glow button'], ['card', 'Glow card'], ['line', 'Minimal glow']].map(([k, n]) => `<button class="chip ${(s.drop || 'pill') === k ? 'on' : ''}" data-a="setlook" data-k="drop" data-v="${k}">${n}</button>`).join('')}</div>
         <div class="small muted" style="margin:14px 0 8px">Icons</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['line', 'Soft line'], ['duo', 'Soft duotone']].map(([k, n]) => `<button class="chip ${(s.icons || 'line') === k ? 'on' : ''}" data-a="setlook" data-k="icons" data-v="${k}">${IC.clock}${n}</button>`).join('')}</div></div>
       <div class="sec">Offline question packs</div>
       <div class="gl">${SUBS.map(x => `<div class="dl" style="margin:6px 0 14px"><span class="dot" style="color:${SUBJ[x].col};width:10px;height:10px"></span><div style="flex:1"><b>${SUBJ[x].name}</b><div class="small muted" id="dlt-${x}">Questions open offline once downloaded</div><div style="margin-top:8px" id="dlb-${x}">${bar(0, SUBJ[x].col)}</div></div><button class="btn sm" data-a="dl" data-s="${x}">${IC.dl}Download</button></div>`).join('')}<div class="tiny dim">Each subject is about 30 MB. Questions you open are also saved automatically.</div></div>
