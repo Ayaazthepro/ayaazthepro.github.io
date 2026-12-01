@@ -1,5 +1,5 @@
 // JEE TRACKER service worker (GitHub build) — shell precached; question images are served out of chapter packs.
-const SHELL='amg-shell-c62d715c04', PKC='amg-pack-v2';
+const SHELL='amg-shell-fd0aec4833', PKC='amg-pack-v2';
 const ASSETS=["./", "./index.html", "./manifest.webmanifest", "./bank/p.json", "./bank/c.json", "./bank/m.json", "./fonts/display-black-italic.woff", "./fonts/display-bold.woff", "./fonts/inter-Bold.woff", "./fonts/inter-Regular.woff", "./fonts/inter-SemiBold.woff", "./fonts/termes-bold.woff", "./icons/apple-touch-icon.png", "./icons/favicon-64.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/logo-96.png", "./icons/maskable-512.png", "./bank/p.pk.json", "./bank/c.pk.json", "./bank/m.pk.json"];
 const MIME={webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml'};
 const IDX={}, BUF=new Map();

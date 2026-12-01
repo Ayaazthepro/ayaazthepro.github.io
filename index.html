@@ -503,6 +503,16 @@ svg[stroke="currentColor"] { stroke-width: 1.55; }
 #view.pl-enter .tl li { animation: plrise .5s var(--press-ease) both; animation-delay: calc(.25s + var(--li, 0) * 30ms); }
 @media (prefers-reduced-motion: reduce) { #view.pl-enter > *, #view.pl-enter .tl li { animation: none; } }
 .btn.pri::after { display: none; }
+/* completion pop-up */
+.donepop { text-align: center; display: grid; gap: 10px; justify-items: center; padding-top: 4px; }
+.donepop h3 { margin: 4px 0 0; }
+.donepop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; color: var(--txt2); font-size: 14px; line-height: 1.45; }
+.donepop .dmark svg { width: 64px; height: 64px; fill: none; stroke: var(--teal); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 10px rgba(3, 191, 181, .55)); }
+.donepop.bad .dmark svg { stroke: var(--bad); filter: drop-shadow(0 0 10px rgba(255, 77, 94, .5)); }
+.donepop .dmark circle { stroke-dasharray: 145; stroke-dashoffset: 145; animation: dmk .5s ease-out forwards; }
+.donepop .dmark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: dmk .35s .4s ease-out forwards; }
+@keyframes dmk { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .donepop .dmark circle, .donepop .dmark path { animation: none; stroke-dashoffset: 0; } }
 </style>
 <style>#planner{
   --bg: #f3f5fa; --surface: #ffffff; --surface2: #eef1f8; --ink: #0b1220; --muted: #3f4a5e; --line: #d5dbe8;
@@ -1590,16 +1600,16 @@ async function enableNotifs(on) {
 const BK_KEY = 'jee-prep-desk.lastBackup';
 const lastBackup = () => { try { return localStorage.getItem(BK_KEY); } catch (e) { return null; } };
 async function doBackup() {
-  const o = { app: 'jee-prep-desk', version: 1, exportedAt: new Date().toISOString() }; COLLS.forEach(k => o[k] = S[k]);
+  let o; if (window.AMG) o = window.AMG.fullBackup(); else { o = { app: 'jee-prep-desk', version: 1, exportedAt: new Date().toISOString() }; COLLS.forEach(k => o[k] = S[k]); }
   const r = await deliverFile(`jee-prep-desk-backup-${todayISO()}.json`, JSON.stringify(o), 'application/json', true);
-  if (r !== 'cancelled') { try { localStorage.setItem(BK_KEY, todayISO()); } catch (e) {} toast(r === 'shared' ? 'Backup shared — keep it in Drive or WhatsApp to yourself' : 'Backup saved to Downloads'); render(); }
+  if (r !== 'cancelled') { try { localStorage.setItem(BK_KEY, todayISO()); } catch (e) {} if (window.AMG) window.AMG.done(r === 'shared' ? 'Backup shared ✓' : 'Backup saved ✓', [r === 'shared' ? 'Save it somewhere safe — Google Drive or WhatsApp to yourself.' : 'File: jee-prep-desk-backup-' + todayISO() + '.json — in your Downloads folder.'].concat(window.AMG.summarize(o))); else toast(r === 'shared' ? 'Backup shared' : 'Backup saved to Downloads'); render(); } else toast('Backup cancelled — nothing was saved');
 }
 function readRestore(file) {
   const fr = new FileReader();
-  fr.onload = () => { try { const o = JSON.parse(fr.result); if (o.app !== 'jee-prep-desk') throw new Error(); ui.restore = o; render(); } catch (e) { toast('That is not a JEE TRACKER BY AYAAZ ft. THETA ACADEMY backup file'); } };
+  fr.onload = () => { try { const o = JSON.parse(fr.result); if (o.app !== 'jee-prep-desk') throw new Error(); ui.restore = o; render(); } catch (e) { if (window.AMG) window.AMG.done('That is not a backup file', ['Pick the .json file made by Back up now or Export backup.'], false); else toast('That is not a backup file'); } };
   fr.readAsText(file);
 }
-function applyRestore() { const o = ui.restore; COLLS.forEach(k => S[k] = o[k] || {}); lsSave(); ui.restore = null; ui.planDraft = null; ui.wz = null; notifKey = ''; roadmapKey = null; toast('Backup restored'); if (current === 'welcome') { current = 'today'; if (location.hash !== '#today') { location.hash = '#today'; return; } } render(); }
+function applyRestore() { const o = ui.restore; COLLS.forEach(k => S[k] = o[k] || {}); lsSave(); if (o.amg && window.AMG) window.AMG.restoreAmg(o.amg); if (window.AMG) setTimeout(() => window.AMG.done('Backup restored ✓', window.AMG.summarize(o).concat(['Everything from the backup is now on this device.'])), 400); ui.restore = null; ui.planDraft = null; ui.wz = null; notifKey = ''; roadmapKey = null; toast('Backup restored'); if (current === 'welcome') { current = 'today'; if (location.hash !== '#today') { location.hash = '#today'; return; } } render(); }
 function hasData() { return Object.keys(S.days).length + Object.keys(S.tests).length + Object.keys(S.journal).length > 0; }
 function backupBanner() {
   if (!STANDALONE || !hasData()) return '';
@@ -1619,7 +1629,7 @@ function nativeSetupHTML() {
     <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-act="notif" ${st.notify && perm === 'granted' ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--ok)"> <span>Show a notification and beep at each key moment while the app is open or recently used${perm === 'denied' ? ' — <b>blocked in your phone settings</b>' : perm === 'unsupported' ? ' — <b>not supported in this browser</b>' : ''}. Phones stop apps in the background, so keep the calendar alerts as the main reminder.</span></label>
     <p class="small muted">For the morning wake-up, also keep a normal alarm in your Clock app — a calendar alert is a notification, not a ringing alarm.</p></div>
     <div class="card"><h2>Backup</h2><p class="small">Everything you enter is saved on this phone only. Back up once a week (or before clearing your browser) and keep the file in Drive or WhatsApp to yourself. ${lb ? `Last backup: <b>${fmtDate(lb)}</b>.` : '<b>No backup yet.</b>'}</p>
-    <div class="row"><button class="primary" data-act="backup">Back up now</button><label class="btn">Restore from a backup<input type="file" accept="application/json,.json" data-act="restorefile" hidden></label></div>
+    <div class="row"><button class="primary" data-act="backup">Back up now</button><label class="btn">Restore from a backup<input type="file" data-act="restorefile" hidden></label></div>
     ${restoreConfirmHTML()}</div>
     ${IS_STANDALONE() ? '' : `<div class="card"><h2>Install on your phone</h2>${installEvt ? '<button class="primary" data-act="install">Install JEE TRACKER BY AYAAZ ft. THETA ACADEMY</button>' : ''}
       <p class="small"><b>Android (Chrome):</b> menu ⋮ → <b>Install app</b> (or Add to Home screen).<br><b>iPhone (Safari):</b> Share button → <b>Add to Home Screen</b>.</p>
@@ -2150,7 +2160,7 @@ function viewWelcome() {
   const w = ui.wz; const steps = ['About you', 'Test planner', 'Your day', 'Build'];
   let h = `<div class="wz-head"><h2>${roadmapDoc() || hasData() ? 'Change my planner' : 'Welcome to JEE TRACKER BY AYAAZ ft. THETA ACADEMY'}</h2><p class="small muted">Set it up once: your exam, your coaching’s test planner and your daily timings. Everything stays on this phone.</p>
     <ol class="wz-steps">${steps.map((s, i) => `<li class="${w.step === i + 1 ? 'on' : w.step > i + 1 ? 'done' : ''}">${i + 1}. ${s}</li>`).join('')}</ol></div>`;
-  if (w.step === 1 && !hasData()) h += `<div class="card"><h2>Used JEE TRACKER BY AYAAZ ft. THETA ACADEMY before?</h2><p class="small muted">New phone or cleared browser? Bring everything back from your backup file.</p><label class="btn">Restore from a backup<input type="file" accept="application/json,.json" data-act="restorefile" hidden></label>${restoreConfirmHTML()}</div>`;
+  if (w.step === 1 && !hasData()) h += `<div class="card"><h2>Used JEE TRACKER BY AYAAZ ft. THETA ACADEMY before?</h2><p class="small muted">New phone or cleared browser? Bring everything back from your backup file.</p><label class="btn">Restore from a backup<input type="file" data-act="restorefile" hidden></label>${restoreConfirmHTML()}</div>`;
   if (w.step === 1) {
     h += `<div class="card"><h2>About you</h2><div class="result-form">
       <label class="wide">Your name (optional)<input data-wz="profile.name" value="${esc(w.profile.name)}" placeholder="e.g. Aarav"></label>
@@ -2221,7 +2231,7 @@ function wzFromJson(text) {
     const m = text.match(/\{[\s\S]*\}/); const o = JSON.parse(m ? m[0] : text);
     const list = (o.tests || (o.roadmap && o.roadmap.rawTests) || []).map(t => ({ date: String(t.date || '').slice(0, 10), name: String(t.name || 'Test').slice(0, 60), syllabus: String(t.syllabus || '').slice(0, 220), type: TYPES.includes(t.type) ? t.type : testType(String(t.name || ''), String(t.syllabus || '')), max: t.max == null || t.max === '' ? null : Number(t.max) })).filter(t => /^\d{4}-\d\d-\d\d$/.test(t.date));
     if (!list.length) throw new Error();
-    w.tests = list.sort((a, b) => a.date < b.date ? -1 : 1); w.source = 'json';
+    w.tests = list.sort((a, b) => a.date < b.date ? -1 : 1); w.source = 'json'; if (window.AMG) setTimeout(() => window.AMG.done('Planner file loaded ✓', [list.length + ' tests found.', 'Check the list below, then tap Next.']), 300);
     if (o.exam && o.exam.date && /^\d{4}-\d\d-\d\d$/.test(o.exam.date)) w.profile.examDate = o.exam.date;
     if (o.exam && o.exam.name) w.profile.exam = String(o.exam.name).slice(0, 40);
     w.status = `Read <b>${list.length} tests</b>. Check them below.`;
@@ -2262,7 +2272,7 @@ async function shareLink() {
 async function sharePlanner() {
   const r = roadmapDoc(); if (!r) return;
   const o = { app: 'jee-prep-desk-planner', exam: { name: profile().exam, date: r.examDate }, tests: r.rawTests || [] };
-  await deliverFile(`planner-${(profile().exam || 'exam').replace(/\W+/g, '-').toLowerCase()}.json`, JSON.stringify(o, null, 1), 'application/json', true);
+  const fn = `planner-${(profile().exam || 'exam').replace(/\W+/g, '-').toLowerCase()}.json`; const rr = await deliverFile(fn, JSON.stringify(o, null, 1), 'application/json', true); if (rr !== 'cancelled' && window.AMG) window.AMG.done(rr === 'shared' ? 'Planner file shared ✓' : 'Planner file saved ✓', [o.tests.length + ' tests in the file.', rr === 'shared' ? 'Your friend opens it in the planner setup: Open a planner file.' : 'File: ' + fn + ' — in your Downloads folder.']);
 }
 
 /* ---------- LOG ---------- */
@@ -2711,6 +2721,21 @@ function sheet(html, opts = {}) {
   animateIn(sh); placeSeg(sh); return sh;
 }
 function closeSheet() { $('#scrim')?.remove(); $('#sheet')?.remove(); }
+/* completion pop-up: a clear "it worked" (or "it didn't") message after backups, restores and file transfers */
+A.done = (title, lines = [], ok = true) => {
+  const li = (Array.isArray(lines) ? lines : [lines]).filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
+  sheet(`<div class="donepop ${ok ? '' : 'bad'}"><div class="dmark">${ok ? '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15 27l7 7 15-16"/></svg>' : '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M18 18l16 16M34 18L18 34"/></svg>'}</div>
+    <h3>${esc(title)}</h3>${li ? `<ul>${li}</ul>` : ''}<button class="btn ${ok ? 'pri' : ''}" data-a="closesheet" style="width:100%;margin-top:6px">OK</button></div>`);
+  A.buzz && A.buzz(ok ? [12, 40, 12] : 60);
+};
+A.summarize = o => {
+  const n = x => Object.keys(x || {}).length, out = [];
+  const pd = n(o.days), pt = n(o.tests), pq = n(o.pyq), ps = n(o.sessions);
+  if (pd || pt || pq || ps) out.push(`Planner: ${pd} planned days · ${pt} tests/marks · ${pq} PYQ logs · ${ps} study sessions`);
+  if (pd) { const ds = Object.keys(o.days).sort(), f = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); out.push(`Planned days run ${f(ds[0])} – ${f(ds[ds.length - 1])}: on Planner → Today use ‹ › (or open Week) to see them. Marks are in Marks log, PYQ counts in PYQ goals.`); }
+  const a = o.amg; if (a) out.push(`Practice: ${n(a.at)} questions attempted · ${n(a.mocks)} mocks · ${n(a.bm)} saved`);
+  return out;
+};
 A.sheet = sheet; A.closeSheet = closeSheet;
 function zoomImg(src) { const z = document.createElement('div'); z.className = 'zoomer'; z.innerHTML = `<button class="iconbtn x" aria-label="Close">${IC.x}</button><img src="${src}" alt="Question, zoomed">`; z.onclick = e => { if (e.target.closest('.x') || e.target === z) z.remove(); }; document.body.append(z); }
 A.zoomImg = zoomImg;
@@ -3481,7 +3506,7 @@ VIEWS.settings = {
       <div class="gl">${SUBS.map(x => `<div class="dl" style="margin:6px 0 14px"><span class="dot" style="color:${SUBJ[x].col};width:10px;height:10px"></span><div style="flex:1"><b>${SUBJ[x].name}</b><div class="small muted" id="dlt-${x}">Questions open offline once downloaded</div><div style="margin-top:8px" id="dlb-${x}">${bar(0, SUBJ[x].col)}</div></div><button class="btn sm" data-a="dl" data-s="${x}">${IC.dl}Download</button></div>`).join('')}<div class="tiny dim">Each subject is about 30 MB. Questions you open are also saved automatically.</div></div>
       <div class="sec">Backup</div>
       <div class="gl"><div class="small muted" style="margin-bottom:12px">Progress is stored only on this device (${kb} KB). Export a backup before changing phones or clearing the browser.</div>
-        <div class="row"><button class="btn" data-a="backup">${IC.dl}Export backup</button><label class="btn">${IC.up}Import backup<input type="file" accept="application/json,.json" data-ch="restore" hidden></label><button class="btn danger" data-a="resetprog">Reset practice data</button></div></div>
+        <div class="row"><button class="btn" data-a="backup">${IC.dl}Export backup</button><label class="btn">${IC.up}Import backup<input type="file" data-ch="restore" hidden></label><button class="btn danger" data-a="resetprog">Reset practice data</button></div></div>
       <div class="sec">About</div>
       <div class="gl small muted">JEE TRACKER BY AYAAZ ft. THETA ACADEMY · question banks: Physics chapter-wise PYQs, Chemistry and Maths Must-Do PYQs + 99%ile Booster, MARKS Top 500 tags. Works offline once installed.</div>
     </div>`;
@@ -3497,42 +3522,55 @@ ACT.dl = async el => {
     const c = await caches.open('amg-pack-v2'); const t = $('#dlt-' + s), bi = $('#dlb-' + s + ' i'); const list = ix.packs.map(p => `q/${s}/${p}`);
     let done = 0, fail = 0; const tot = list.length;
     const work = async () => { while (list.length) { const u = list.pop(); try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); else fail++; } } catch (e) { fail++; } done++; t.textContent = `${done} / ${tot} packs saved${fail ? ` · ${fail} failed` : ''}`; bi.style.width = pct(done, tot) + '%'; } };
-    await Promise.all([...Array(3)].map(work)); t.textContent = fail ? `Done with ${fail} failures — try again on a better connection` : `Ready offline ✓ · all ${b.q.length} questions`; el.disabled = false; A.buzz(30); return;
+    await Promise.all([...Array(3)].map(work)); t.textContent = fail ? `Done with ${fail} failures — try again on a better connection` : `Ready offline ✓ · all ${b.q.length} questions`; el.disabled = false; A.done(fail ? 'Download not complete' : 'Download complete ✓', [fail ? `${fail} of ${tot} packs failed — tap Download again on Wi-Fi.` : `${({ p: 'Physics', c: 'Chemistry', m: 'Maths' })[s]}: all ${b.q.length} questions now open without internet.`], !fail); return;
   }
   const urls = []; b.q.forEach(q => { urls.push(q.img); if (q.sol) urls.push(q.sol); }); b.chapters.forEach(c => (c.hk || []).forEach(h => urls.push(h[0])));
   let done = 0, fail = 0; const cache = await caches.open('amg-q-v1'); const t = $('#dlt-' + s), bi = $('#dlb-' + s + ' i');
   const work = async () => { while (urls.length) { const u = urls.pop(); try { if (!(await cache.match(u))) { const r = await fetch(u); if (r.ok) await cache.put(u, r); else fail++; } } catch (e) { fail++; } done++; if (done % 10 === 0 || !urls.length) { const tot = done + urls.length; t.textContent = `${done} / ${tot} saved${fail ? ` · ${fail} failed` : ''}`; bi.style.width = pct(done, tot) + '%'; } } };
   await Promise.all([...Array(6)].map(work)); t.textContent = fail ? `Done with ${fail} failures — try again on a better connection` : 'Ready offline ✓'; el.disabled = false; A.buzz(30);
 };
-ACT.backup = () => {
+/* one backup file for everything (planner + practice); shared through the share sheet on phones */
+A.fullBackup = () => {
   let pl = {}; try { pl = JSON.parse(localStorage.getItem('jee-prep-desk.v1') || '{}'); } catch (e) {}
-  // one file that both this app and the planner's own Restore button accept
-  const o = { app: 'jee-prep-desk', version: 2, exportedAt: new Date().toISOString(), days: pl.days || {}, tests: pl.tests || {}, sessions: pl.sessions || {}, journal: pl.journal || {}, weeks: pl.weeks || {}, settings: pl.settings || {}, pyq: pl.pyq || {}, amg: ST };
-  const blob = new Blob([JSON.stringify(o)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `jee-tracker-backup-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-  try { localStorage.setItem('jee-prep-desk.lastBackup', today()); } catch (e) {} toast2('Backup downloaded — keep it in Drive or WhatsApp');
+  return { app: 'jee-prep-desk', version: 2, exportedAt: new Date().toISOString(), days: pl.days || {}, tests: pl.tests || {}, sessions: pl.sessions || {}, journal: pl.journal || {}, weeks: pl.weeks || {}, settings: pl.settings || {}, pyq: pl.pyq || {}, amg: ST };
+};
+A.restoreAmg = amg => { Object.keys(ST).forEach(k => delete ST[k]); Object.assign(ST, amg); ST.set = Object.assign({ target: 50, exam: '2027-01-20', exam2: '2027-04-02', darkq: false, haptic: true, sub: 'p', name: '' }, ST.set || {}); save(true); };
+window.AMG = { fullBackup: A.fullBackup, restoreAmg: A.restoreAmg, done: (t, l, ok) => A.done(t, l, ok), summarize: o => A.summarize(o) };
+A.deliverJSON = async (name, text) => {
+  const file = new File([text], name, { type: 'application/json' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return 'saved';
+};
+ACT.backup = async () => {
+  const r = await A.deliverJSON(`jee-tracker-backup-${today()}.json`, JSON.stringify(A.fullBackup()));
+  if (r === 'cancelled') { toast2('Backup cancelled — nothing was saved'); return; }
+  try { localStorage.setItem('jee-prep-desk.lastBackup', today()); } catch (e) {}
+  A.done(r === 'shared' ? 'Backup shared ✓' : 'Backup saved ✓', [r === 'shared' ? 'Save it somewhere safe — Google Drive or WhatsApp to yourself.' : `File: jee-tracker-backup-${today()}.json — in your Downloads folder.`, ...A.summarize(A.fullBackup())]);
 };
 ACT.restore = async el => {
   const f = el.files && el.files[0]; if (!f) return; el.value = '';
-  let o; try { o = JSON.parse(await f.text()); } catch (e) { toast2('That file is not a tracker backup'); return; }
+  let o; try { o = JSON.parse(await f.text()); } catch (e) { A.done('Could not read that file', ['Pick the .json backup file made by Export backup (or the planner\'s Back up now).'], false); return; }
   const COLLS = ['days', 'tests', 'sessions', 'journal', 'weeks', 'settings', 'pyq'];
   let pl = null;
   if (o.app === 'jee-prep-desk') { pl = {}; COLLS.forEach(k => pl[k] = o[k] || {}); }            // planner backup (old app or this one)
   else if (o.app === 'jee-tracker-amg' && o.planner) { try { pl = JSON.parse(o.planner); } catch (e) {} } // early AMG export
   else if (COLLS.some(k => o[k])) { pl = {}; COLLS.forEach(k => pl[k] = o[k] || {}); }
-  if (!pl && !o.amg) { toast2('That file is not a tracker backup'); return; }
+  if (!pl && !o.amg) { A.done('That is not a backup file', ['Pick the .json file made by Export backup (or the planner\'s Back up now).'], false); return; }
   const n = pl ? Object.keys(pl.days || {}).length + Object.keys(pl.tests || {}).length : 0;
   sheet(`<h3>Restore this backup?</h3><div class="small muted" style="margin-bottom:14px">${o.exportedAt ? 'Saved ' + new Date(o.exportedAt).toLocaleString('en-IN') + '. ' : ''}${pl ? `Planner: ${n} days/tests, timings and settings.` : ''} ${o.amg ? `Practice: ${Object.keys(o.amg.at || {}).length} questions attempted, ${Object.keys(o.amg.mocks || {}).length} mocks.` : ''}<br>This replaces what is on this phone now.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn pri" data-a="dorestore">Restore</button></div>`);
   ACT.dorestore = () => {
     if (pl) { const cur = (() => { try { return JSON.parse(localStorage.getItem('jee-prep-desk.v1') || '{}'); } catch (e) { return {}; } })(); const nv = Object.assign({ timer: cur.timer || null }, pl); localStorage.setItem('jee-prep-desk.v1', JSON.stringify(nv)); }
-    if (o.amg) { Object.keys(ST).forEach(k => delete ST[k]); Object.assign(ST, o.amg); ST.set = Object.assign({ target: 50, exam: '2027-01-20', exam2: '2027-04-02', darkq: false, haptic: true, sub: 'p', name: '' }, ST.set || {}); save(true); }
-    closeSheet(); toast2('Backup restored'); setTimeout(() => { location.hash = '#/home'; location.reload(); }, 600);
+    if (o.amg) A.restoreAmg(o.amg);
+    closeSheet(); try { localStorage.setItem('amg-restored-msg', JSON.stringify(A.summarize(Object.assign({}, pl || {}, { amg: o.amg })))); } catch (e) {} setTimeout(() => { location.hash = '#/home'; location.reload(); }, 300);
   };
 };
 ACT.resetprog = () => sheet(`<h3>Reset practice data?</h3><div class="small muted" style="margin-bottom:16px">This deletes every attempt, bookmark and mock on this device. Your planner stays. It cannot be undone — export a backup first if unsure.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn danger" data-a="doreset">Delete practice data</button></div>`);
 ACT.doreset = () => { ST.at = {}; ST.bm = {}; ST.mocks = {}; ST.cur = null; ST.cleared = {}; ST.last = null; save(true); closeSheet(); toast2('Practice data cleared'); go(); };
 
 /* ---- boot ---- */
-document.body.classList.toggle('darkq', !!ST.set.darkq); A.applyLook();
+document.body.classList.toggle('darkq', !!ST.set.darkq); A.applyLook(); try { const rm = localStorage.getItem('amg-restored-msg'); if (rm) { localStorage.removeItem('amg-restored-msg'); setTimeout(() => A.done('Backup restored ✓', JSON.parse(rm).concat(['Everything from the backup is now on this device.'])), 700); } } catch (e) {}
 $$('i[data-ic]').forEach(i => { i.outerHTML = IC[i.dataset.ic] || ''; });
 $$('#side a, #tabbar a').forEach(a => a.addEventListener('click', () => { if (a.getAttribute('href') === location.hash) go(); }));
 go();
