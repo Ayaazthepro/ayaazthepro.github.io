@@ -582,6 +582,255 @@ select.inp, #planner select:not(.kindsel) { appearance: none; -webkit-appearance
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2303BFB5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"), var(--n-bg); background-repeat: no-repeat; background-position: right 10px center, 0 0; background-size: 16px, auto; }
 select.inp:focus, #planner select:focus { outline: none; border-color: rgba(3, 191, 181, .8); box-shadow: var(--n-sh), 0 0 20px -6px rgba(3, 191, 181, .75); }
 select option { background: #062224; color: #fff; }
+
+/* ===== Study section ===== */
+.stabs { margin-top: 10px; }
+.stabs .chip { text-decoration: none; height: 32px; font-size: 12.5px; }
+.schcard { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+.schcard b { font: 900 italic 19px/1.15 var(--race); }
+.schero h2 { font-size: 26px; }
+.sstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.sstats div { background: rgba(255, 255, 255, .03); border: 1px solid var(--edge2); border-radius: 12px; padding: 8px 6px; text-align: center; }
+.sstats b { display: block; font: 900 italic 20px var(--race); color: #fff; }
+.sstats span { font-size: 10.5px; color: var(--txt3); letter-spacing: .04em; }
+.stiles { margin-top: 12px; }
+.stile { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; padding: 14px; }
+.stile svg { width: 22px; height: 22px; color: var(--chem); }
+.stile b { font-size: 15px; }
+.stile span { font-size: 12px; color: var(--txt2); line-height: 1.35; }
+.li.dimmed { opacity: .45; }
+.li .bar { margin-top: 6px; }
+/* section head */
+.slearn { padding-bottom: 20px; }
+.shead { margin: 10px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.shead p { margin: 0 0 4px; width: 100%; font-size: 14px; }
+/* cards — colour-coded by type, full border in the type colour */
+.scard { --kc: #38bdf8; margin: 14px 0; border: 1px solid color-mix(in srgb, var(--kc) 55%, transparent); border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 7%, #071214), #050c0d 70%); overflow: hidden; box-shadow: 0 16px 34px -24px rgba(0, 0, 0, .9); }
+.scard > header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid color-mix(in srgb, var(--kc) 28%, transparent); }
+.scard > header > i { font-style: normal; width: 28px; height: 28px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--kc) 18%, transparent); color: var(--kc); font-weight: 800; font-size: 14px; }
+.scard > header h3 { flex: 1; min-width: 0; margin: 0; font: 700 16px/1.3 'TeX Gyre Termes', Georgia, serif; color: var(--kc); }
+.scard > header h3 b, .scard > header h3 span { color: var(--kc) !important; font-weight: 700; }
+.scard > header .lab { flex: 0 0 auto; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--kc) 75%, #fff); border: 1px solid color-mix(in srgb, var(--kc) 45%, transparent); border-radius: 99px; padding: 2px 8px; }
+.scard.is-adv { --kc: #c4b5fd; }
+.spills { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 14px 0; }
+.spill { font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .05); color: var(--txt2); border: 1px solid var(--edge2); }
+.spill.adv { color: #ddd6fe; border-color: rgba(196, 181, 253, .4); } .spill.pyq { color: #fde68a; border-color: rgba(250, 204, 21, .35); } .spill.ncert { color: #bae6fd; border-color: rgba(96, 165, 250, .4); }
+.sbody { padding: 10px 14px 14px; font-size: 15px; line-height: 1.65; color: #e6eef2; }
+.scard.k-reaction .sbody, .scard.k-mech .sbody, .scard.k-adv .sbody { font-size: 15.5px; }
+.sbody p { margin: 6px 0; }
+.sul { margin: 6px 0; padding-left: 18px; }
+.sul li { margin: 5px 0; }
+.sul li::marker { color: var(--kc, var(--teal)); }
+.sbody b { color: color-mix(in srgb, var(--kc) 70%, #fff); }
+.sbody mark, .rcq mark, .fla mark, .chrow mark { background: rgba(250, 204, 21, .16); color: #fde68a; padding: 0 3px; border-radius: 4px; }
+.c-red { color: #fca5a5; } .c-green { color: #86efac; } .c-muted, .c-dim { color: var(--txt2); } .c-yellow { color: #fde68a; } .c-orange { color: #fdba74; }
+.c-sky, .c-blue, .c-cyan { color: #7dd3fc; } .c-emerald, .c-teal { color: #5eead4; } .c-violet, .c-indigo { color: #c4b5fd; } .c-pink { color: #f9a8d4; } .c-amber { color: #fcd34d; }
+b.c-red, b.c-green, b.c-yellow, b.c-orange, b.c-sky, b.c-emerald, b.c-teal, b.c-violet, b.c-pink, b.c-amber, b.c-blue, b.c-cyan, b.c-indigo { font-weight: 700; }
+.ssub { margin: 12px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--kc, var(--teal)); }
+.scall { margin: 10px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(251, 146, 60, .45); background: rgba(251, 146, 60, .07); }
+/* figures: magnified line drawings, inverted to sit on the dark page; wide ones scroll sideways */
+.sfig { margin: 12px -10px; padding: 6px 0 0; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--edge2); }
+.sfig-in { overflow-x: auto; padding: 8px 12px; text-align: center; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.sfig-in img { max-width: none; height: auto; display: inline-block; vertical-align: top; filter: invert(1) hue-rotate(180deg) brightness(1.1) contrast(1.08); }
+.sfig.fit .sfig-in img { width: 100% !important; max-width: 100%; }
+.sfig-bar { display: flex; align-items: center; gap: 6px; justify-content: flex-end; padding: 4px 8px 6px; border-top: 1px solid var(--edge2); }
+.sfig-hint { display: none; margin-right: auto; font-size: 11px; color: var(--txt3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfig.ovf .sfig-hint { display: inline; }
+.sfb { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--edge2); background: rgba(255, 255, 255, .04); color: var(--txt2); font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.sfb svg { width: 14px; height: 14px; }
+.szoomer { background: #020506 !important; opacity: 1 !important; display: block !important; overflow: hidden; backdrop-filter: none !important; }
+.szoomer .szin { position: absolute; inset: 56px 0 34px; overflow: auto; -webkit-overflow-scrolling: touch; padding: 20px; touch-action: pan-x pan-y pinch-zoom; }
+.szoomer .szin img { max-width: none !important; height: auto; filter: invert(1) hue-rotate(180deg) brightness(1.12) contrast(1.08); background: transparent !important; }
+.szoomer .x { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.szhint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 11.5px; color: var(--txt3); }
+/* reaction card: predict, then reveal */
+.rx { display: flex; flex-direction: column; gap: 8px; }
+.rx-l { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: baseline; }
+.rx-l > span { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--txt3); }
+.rx-l.prod { padding: 10px; border-radius: 12px; background: rgba(61, 220, 132, .06); border: 1px solid rgba(61, 220, 132, .3); }
+.rx-l.prod > span { color: #86efac; }
+.rx-pred { display: flex; align-items: center; gap: 10px; justify-content: center; height: 46px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--kc) 60%, transparent); background: color-mix(in srgb, var(--kc) 8%, transparent); color: var(--txt); font-weight: 650; cursor: pointer; }
+.rx-pred svg { width: 18px; height: 18px; color: var(--kc); }
+.rx-ans { animation: rise .35s var(--ease) both; }
+.snotes { margin-top: 10px; color: var(--txt2); }
+.sdet { margin-top: 10px; border: 1px solid rgba(129, 140, 248, .35); border-radius: 12px; padding: 0 12px; background: rgba(129, 140, 248, .05); }
+.sdet summary { cursor: pointer; padding: 11px 0; font-weight: 650; color: #c7d2fe; list-style: none; }
+.sdet summary::-webkit-details-marker { display: none; }
+.sdet[open] { padding-bottom: 10px; }
+.strap { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(251, 146, 60, .45); background: rgba(251, 146, 60, .07); }
+.strap > b { color: #fdba74; font-size: 12px; letter-spacing: .06em; }
+.strap p { margin: 6px 0 0; }
+.xdepth { margin: 14px 0; border: 1px dashed var(--edge); border-radius: 16px; padding: 0 12px; }
+.xdepth > summary { cursor: pointer; padding: 12px 0; list-style: none; font-weight: 600; color: var(--txt2); }
+.xdepth > summary span:first-child { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--warn); margin-right: 8px; border: 1px solid rgba(255, 176, 32, .4); border-radius: 99px; padding: 2px 8px; }
+.xdepth > summary::-webkit-details-marker { display: none; }
+/* tables: clean table on wide screens, stacked row cards on phones */
+.stbl { margin: 10px 0; }
+.stbl-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.chip.sm { height: 30px; padding: 0 12px; font-size: 12px; }
+.chip.sm svg { width: 15px; height: 15px; }
+.stbl table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; border: 1px solid color-mix(in srgb, var(--kc, var(--teal)) 40%, transparent); border-radius: 12px; overflow: hidden; }
+.stbl th { text-align: left; padding: 9px 10px; background: color-mix(in srgb, var(--kc, var(--teal)) 16%, #07191b); color: #fff; font-weight: 700; font-size: 12.5px; }
+.stbl th b, .stbl th span { color: #fff !important; }
+.stbl td { padding: 9px 10px; vertical-align: top; border-top: 1px solid rgba(255, 255, 255, .05); line-height: 1.45; }
+.stbl tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .035); }
+.stbl td.hid { color: transparent !important; cursor: pointer; position: relative; }
+.stbl td.hid * { color: transparent !important; background: transparent !important; }
+.stbl td.hid::after { content: "tap"; position: absolute; inset: 6px; border-radius: 8px; background: rgba(3, 191, 181, .1); border: 1px dashed rgba(3, 191, 181, .4); color: var(--txt3); font-size: 11px; display: grid; place-items: center; }
+@media (max-width: 720px) {
+  .stbl.wide table, .stbl.mid table { border: 0; background: none; }
+  .stbl.wide thead, .stbl.mid thead { display: none; }
+  .stbl.wide tr, .stbl.mid tr { display: block; margin: 8px 0; border: 1px solid color-mix(in srgb, var(--kc, var(--teal)) 35%, transparent); border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, .02); }
+  .stbl.wide td, .stbl.mid td { display: grid; grid-template-columns: minmax(84px, 34%) 1fr; gap: 10px; border: 0; border-top: 1px solid rgba(255, 255, 255, .05); background: none !important; }
+  .stbl.wide td:first-child, .stbl.mid td:first-child { display: block; border-top: 0; background: color-mix(in srgb, var(--kc, var(--teal)) 12%, transparent) !important; font-weight: 700; }
+  .stbl.wide td::before, .stbl.mid td::before { content: attr(data-l); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--txt3); padding-top: 2px; }
+  .stbl.wide td:first-child::before, .stbl.mid td:first-child::before { content: none; }
+  .stbl.wide td[data-l=""], .stbl.mid td[data-l=""] { grid-template-columns: 1fr; }
+  .stbl.wide td[data-l=""]::before, .stbl.mid td[data-l=""]::before { content: none; }
+}
+/* ✔/✘ matrix explorer */
+.mx { margin: 6px 0; }
+.mx-tabs { padding-top: 2px; }
+.mx-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; animation: rise .3s var(--ease) both; }
+.mx-c { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px; border: 1px solid var(--edge2); background: rgba(255, 255, 255, .025); }
+.mx-h { font-size: 11px; font-weight: 700; color: var(--txt3); }
+.mx-h b, .mx-h span { color: var(--txt3) !important; }
+.mxv { font-size: 13.5px; }
+.mxv.ok, .mxv.ok * { color: #86efac !important; } .mxv.no, .mxv.no * { color: #fca5a5 !important; } .mxv.cond, .mxv.cond * { color: #fde68a !important; }
+.mx-full { margin-top: 10px; }
+/* pattern mini-card */
+.spat { display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: inherit; border: 1px solid rgba(96, 165, 250, .45); background: linear-gradient(180deg, rgba(96, 165, 250, .09), rgba(96, 165, 250, .03)); }
+.spat-c { font: 900 italic 20px var(--race); color: #93c5fd; min-width: 44px; }
+.spat-t { flex: 1; min-width: 0; } .spat-t b { display: block; } .spat-t span { font-size: 12px; color: var(--txt2); }
+.spat svg { width: 18px; height: 18px; color: #93c5fd; }
+/* MCQs, solved examples, checks */
+.smcq, .ssolved { margin: 14px 0; padding: 14px; border-radius: 16px; border: 1px solid rgba(196, 181, 253, .35); background: rgba(196, 181, 253, .05); }
+.smcq.ck { border-color: var(--edge); background: rgba(255, 255, 255, .02); }
+.smcq-h { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.smcq-q { font-weight: 600; margin-bottom: 10px; line-height: 1.5; }
+.smcq-o { display: grid; gap: 8px; }
+@media (min-width: 720px) { .smcq-o { grid-template-columns: 1fr 1fr; } }
+.smcq .opt { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 46px; padding: 8px 12px; border-radius: 13px; border: 1px solid var(--edge2); background: rgba(255, 255, 255, .03); color: var(--txt); cursor: pointer; }
+.smcq .opt .L { width: 26px; height: 26px; flex: 0 0 auto; border-radius: 8px; display: grid; place-items: center; background: rgba(3, 191, 181, .12); color: var(--teal); font-weight: 800; font-size: 12px; }
+.opt.right, .btn.right, .chip.right { border-color: rgba(61, 220, 132, .7) !important; background: rgba(61, 220, 132, .12) !important; color: #d1fae5 !important; }
+.opt.wrong, .btn.wrong { border-color: rgba(255, 77, 94, .7) !important; background: rgba(255, 77, 94, .12) !important; }
+.chip.nope { opacity: .55; } .chip.miss { outline: 2px solid var(--warn); outline-offset: 1px; }
+.smcq-s { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); font-size: 14px; line-height: 1.55; }
+.sidea { margin-bottom: 6px; } .sidea b { color: #fbbf24; }
+.sgain { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(61, 220, 132, .07); border: 1px solid rgba(61, 220, 132, .3); font-size: 13px; }
+.sgain b { color: #86efac; }
+.ok-ans { display: inline-block; margin: 8px 0; padding: 5px 12px; border-radius: 99px; background: rgba(61, 220, 132, .1); border: 1px solid rgba(61, 220, 132, .45); color: #bbf7d0; font-weight: 700; font-size: 13.5px; }
+.steps { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.step { display: flex; gap: 10px; animation: rise .3s var(--ease) both; }
+.step > span { width: 24px; height: 24px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: rgba(3, 191, 181, .15); color: var(--teal); font-size: 12px; font-weight: 800; }
+.smeth { margin-top: 8px; padding: 8px 12px; border-left: 2px solid rgba(250, 204, 21, .55); background: rgba(250, 204, 21, .04); color: #f3e6bd; border-radius: 0 10px 10px 0; font-size: 14px; }
+.sout { margin: 10px 0; }
+.scheck .sec, .sfey .sec { margin-top: 28px; }
+.ckscore { margin-top: 8px; }
+.snav { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin: 26px 0 8px; flex-wrap: wrap; }
+.snav .btn { flex: 1 1 auto; }
+/* revision cards & flashcards */
+.rcbox { margin-top: 12px; }
+.rcard { --kc: #fb923c; min-height: 220px; padding: 20px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--kc) 55%, transparent); background: linear-gradient(170deg, color-mix(in srgb, var(--kc) 10%, #071214), #050c0d 80%); box-shadow: 0 24px 40px -26px rgba(0, 0, 0, .95), 0 0 30px -18px var(--kc); animation: rise .35s var(--ease) both; }
+.rcq { font-size: 17px; line-height: 1.55; margin: 14px 0; color: #f1f5f9; }
+.rca { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); animation: rise .3s var(--ease) both; }
+.rca p { margin: 4px 0; }
+.rcbtns { margin-top: 12px; } .rcbtns .btn { flex: 1; }
+.flc { min-height: 260px; padding: 22px; border-radius: 22px; border: 1px solid rgba(255, 176, 32, .4); background: linear-gradient(170deg, rgba(255, 176, 32, .08), #050c0d 80%); cursor: pointer; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 0 34px -20px rgba(255, 176, 32, .8); }
+.flq { font-size: 17px; line-height: 1.55; margin-top: 8px; }
+.fla { margin-top: 14px; padding-top: 14px; border-top: 1px dashed rgba(255, 176, 32, .4); font-size: 17px; line-height: 1.55; color: #bbf7d0; animation: rise .3s var(--ease) both; }
+.flb .flq { font-size: 14px; color: var(--txt2); }
+.flbtns { margin-top: 12px; display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.flbtns.hide { display: none !important; }
+.btn.bad { color: var(--bad); border-color: rgba(255, 77, 94, .4); }
+/* ordering drills */
+.sord > b { display: block; }
+.li > svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--txt3); }
+@media (max-width: 719px) { .sordgrid { grid-template-columns: 1fr !important; } }
+.ordw { margin-top: 10px; }
+.ordpool { margin-top: 8px; }
+.ordline { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--txt3); }
+/* fast revision & cheat sheet */
+.sol { padding-left: 22px; } .sol li { margin: 7px 0; line-height: 1.55; }
+.cheat { display: grid; gap: 8px; }
+@media (min-width: 900px) { .cheat { grid-template-columns: 1fr 1fr; } }
+.chrow { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--edge2); background: rgba(255, 255, 255, .025); font-size: 13.5px; line-height: 1.5; }
+.chrow > b { display: block; color: #5eead4; margin-bottom: 4px; }
+.chrow .sfig { margin: 6px 0 0; padding: 4px; }
+
+.slist .li .t b { white-space: normal; line-height: 1.3; }
+.sfig img[loading] { min-height: 20px; }
+
+.sbanner > svg { width: 26px; height: 26px; flex: 0 0 auto; color: var(--chem); }
+
+/* colour-coded key words in long text */
+em[class^="k"] { font-style: normal; }
+em.kname { color: #c4b5fd; font-weight: 700; }
+em.kreag { color: #fcd34d; font-weight: 650; }
+em.kcond { color: #7dd3fc; font-weight: 600; }
+em.kres { color: #86efac; font-weight: 600; }
+em.kcon { color: #67e8f9; }
+em.kwarn { color: #fca5a5; font-weight: 700; }
+em.kcount { color: #052e16; background: #86efac; border-radius: 4px; padding: 0 4px; font-weight: 700; }
+.ckey { margin: 10px 0 0; font-size: 12.5px; }
+.ckey summary { cursor: pointer; color: var(--txt3); font-weight: 650; list-style: none; }
+.ckey summary::-webkit-details-marker { display: none; }
+.ckey summary::before { content: "◐ "; }
+.ckey div { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 10px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--edge2); background: rgba(255, 255, 255, .02); }
+.ckey mark { background: rgba(250, 204, 21, .16); color: #fde68a; padding: 0 4px; border-radius: 4px; }
+/* table quiz: closable panel */
+.mxqbox { position: relative; padding-right: 46px; }
+.mxqx { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
+.mxqx svg { width: 16px; height: 16px; }
+/* chapter-wide PYQ practice */
+.spqall { margin-top: 6px; border-color: color-mix(in srgb, var(--chem) 40%, transparent); }
+.spqall .row .chip svg { width: 14px; height: 14px; }
+.li > .n svg { width: 16px; height: 16px; }
+.spqopen { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.spqopen .btn { justify-content: flex-start; white-space: normal; text-align: left; height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.spqopen .btn svg { flex: 0 0 auto; }
+/* ---------- completion animations ---------- */
+.cele { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(2,5,6,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: celeIn .22s ease-out both; cursor: pointer; }
+.cele.out { animation: celeOut .3s ease-in forwards; }
+.cele-in { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 30px 22px; min-width: 230px; max-width: min(86vw, 360px); text-align: center; border-radius: 26px;
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--chem, #2dd4bf) 22%, #0b1214), #070b0c 70%); border: 1px solid color-mix(in srgb, var(--chem, #2dd4bf) 45%, transparent);
+  box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 60px color-mix(in srgb, var(--chem, #2dd4bf) 22%, transparent); animation: celePop .5s cubic-bezier(.2,1.4,.4,1) both; }
+.cele-in b { font-size: 20px; margin-top: 4px; }
+.cele-in span { font-size: 13px; color: var(--muted, #9aa); line-height: 1.4; }
+.cele-ic { position: relative; width: 96px; height: 96px; }
+.cele-ic svg { width: 96px; height: 96px; position: relative; }
+.cele-ic .cr { fill: color-mix(in srgb, var(--chem, #2dd4bf) 14%, transparent); stroke: var(--chem, #2dd4bf); stroke-width: 6; stroke-dasharray: 330; stroke-dashoffset: 330; transform: rotate(-90deg); transform-origin: 60px 60px; animation: celeDraw .55s .08s ease-out forwards; }
+.cele-ic .ck { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 80; stroke-dashoffset: 80; animation: celeDraw .35s .5s ease-out forwards; }
+.cele-p { position: absolute; left: 50%; top: 50%; }
+.cele-p i, .cele-mini i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 3px; background: var(--c); opacity: 0; animation: celeBurst .8s calc(.45s + var(--t, 0ms)) cubic-bezier(.1,.8,.3,1) forwards; }
+.cele.calm .cele-ic .cr, .cele.calm .cele-ic .ck { animation-duration: .01s; animation-delay: 0s; }
+.cele-mini { position: fixed; z-index: 9998; width: 0; height: 0; pointer-events: none; }
+.cele-mini svg { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; animation: celeMini .9s ease-out forwards; }
+.cele-mini svg circle { fill: color-mix(in srgb, var(--ok, #4ade80) 22%, #071012); stroke: var(--ok, #4ade80); stroke-width: 3; }
+.cele-mini svg path { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.cele-mini svg .ck { stroke-dasharray: 40; stroke-dashoffset: 40; animation: celeDraw .3s .08s ease-out forwards; }
+.cele-mini.again svg circle { fill: color-mix(in srgb, var(--warn, #fbbf24) 20%, #071012); stroke: var(--warn, #fbbf24); }
+.cele-mini b { position: absolute; left: 50%; top: 32px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #0b1416; border: 1px solid color-mix(in srgb, var(--ok, #4ade80) 50%, transparent); color: #e8fff4; animation: celeLab .9s ease-out forwards; }
+.cele-mini.again b { border-color: color-mix(in srgb, var(--warn, #fbbf24) 50%, transparent); color: #fff3d6; }
+.cele-mini i { --t: 0ms; animation-delay: .05s; }
+@keyframes celeIn { from { opacity: 0 } }
+@keyframes celeOut { to { opacity: 0 } }
+@keyframes celePop { from { transform: scale(.6); opacity: 0 } }
+@keyframes celeDraw { to { stroke-dashoffset: 0 } }
+@keyframes celeBurst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d, 40px))) scale(.4) } }
+@keyframes celeMini { 0% { transform: scale(.3); opacity: 0 } 25% { transform: scale(1.12); opacity: 1 } 45% { transform: scale(1) } 80% { opacity: 1 } 100% { transform: translateY(-14px); opacity: 0 } }
+@keyframes celeLab { 0%, 15% { opacity: 0; transform: translate(-50%, 6px) } 30%, 80% { opacity: 1; transform: translate(-50%, 0) } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .cele-in, .cele-mini svg { animation: none } .cele-p i, .cele-mini i { display: none } }
+/* physical chemistry: exact maths as inline transparent images; dark-native figures */
+.smath { display: inline-block; vertical-align: middle; max-width: 100%; margin: 2px 1px; }
+td .smath { margin: 1px; }
+.mth { font-family: 'Times New Roman', 'TeX Gyre Termes', Times, 'Noto Serif', 'DejaVu Serif', 'Segoe UI Symbol', 'Noto Sans Symbols', 'DejaVu Sans', serif; font-size: 1.08em; }
+.sfig.dk .sfig-in img, .szoomer.dk .szin img { filter: none; }
+.sfig.dk .sfig-in { background: transparent; }
+.wpyq .wq { margin: 6px 0 8px; line-height: 1.7; }
+.wpyq .wsol { border-left: 2px solid rgba(250,204,21,.55); padding: 6px 0 6px 12px; color: #f3e6bd; line-height: 1.75; }
+.spnotes li { margin: 4px 0; }
+.sfig:not(.dk) .sfig-in img { mix-blend-mode: lighten; }
 </style>
 <style>#planner{
   --bg: #f3f5fa; --surface: #ffffff; --surface2: #eef1f8; --ink: #0b1220; --muted: #3f4a5e; --line: #d5dbe8;
@@ -877,6 +1126,7 @@ select option { background: #062224; color: #fff; }
     <div class="brand"><img class="brandlogo" src="icons/logo-96.png" alt="" width="40" height="40"><div><b>JEE TRACKER</b><small>BY AYAAZ · ft. THETA</small></div></div>
     <a href="#/home" data-nav="home"><i data-ic="home"></i>Home</a>
     <a href="#/practice" data-nav="practice"><i data-ic="book"></i>Practice</a>
+    <a href="#/study" data-nav="study"><i data-ic="bulb"></i>Study</a>
     <a href="#/mock" data-nav="mock"><i data-ic="flag"></i>Mock test</a>
     <a href="#today" data-nav="planner"><i data-ic="plan"></i>Planner</a>
     <div class="sep"></div>
@@ -903,6 +1153,7 @@ select option { background: #062224; color: #fff; }
   <span class="pill"></span>
   <a href="#/home" data-nav="home"><i data-ic="home"></i><span>Home</span></a>
   <a href="#/practice" data-nav="practice"><i data-ic="book"></i><span>Practice</span></a>
+  <a href="#/study" data-nav="study"><i data-ic="bulb"></i><span>Study</span></a>
   <a href="#/mock" data-nav="mock"><i data-ic="flag"></i><span>Mock</span></a>
   <a href="#today" data-nav="planner"><i data-ic="plan"></i><span>Planner</span></a>
   <a href="#" data-a="more" data-nav="more"><i data-ic="more"></i><span>More</span></a>
@@ -2690,6 +2941,9 @@ async function pkBuf(url) {
   PKB.set(url, p); p.catch(() => PKB.delete(url)); while (PKB.size > 4) PKB.delete(PKB.keys().next().value); return p;
 }
 async function pkBlob(src) {
+  const ms = String(src).match(/(?:^|\/)study\/((?:fig|pm)\/[^?#]+)$/);
+  if (ms) { const ix = await pkIndex('st'); const e = ix && ix.f[decodeURIComponent(ms[1])]; if (!e) return null;
+    const b = await pkBuf(`study/pk/${ix.packs[e[0]]}`); return new Blob([b.slice(e[1], e[1] + e[2])], { type: ms[1].endsWith('.svg') ? 'image/svg+xml' : 'image/png' }); }
   const m = String(src).match(/(?:^|\/)q\/([pcm])\/([^?#]+)$/); if (!m) return null;
   const ix = await pkIndex(m[1]); const e = ix && ix.f[decodeURIComponent(m[2])]; if (!e) return null;
   const b = await pkBuf(`q/${m[1]}/${ix.packs[e[0]]}`); const ext = m[2].split('.').pop().toLowerCase();
@@ -2697,7 +2951,7 @@ async function pkBlob(src) {
 }
 document.addEventListener('error', ev => {
   const im = ev.target; if (!im || im.tagName !== 'IMG' || im.dataset.pk) return;
-  const src = im.getAttribute('src') || ''; if (!/(^|\/)q\/[pcm]\//.test(src)) return;
+  const src = im.getAttribute('src') || ''; if (!/(^|\/)(q\/[pcm]|study\/(fig|pm))\//.test(src)) return;
   im.dataset.pk = '1'; pkBlob(src).then(b => { if (b) im.src = URL.createObjectURL(b); }).catch(() => {});
 }, true);
 A.pkIndex = pkIndex;
@@ -3068,7 +3322,7 @@ VIEWS.chapter = {
     const cs = chStats(s, ci); const nb = base.filter(q => ST.bm[q.id]).length, nm = base.filter(q => status(q.id) === 'bad').length;
     const colls = collections(s).filter(c => c.key === 'all' || base.some(c.test));
     return `<div class="sub-${s}">${appbar(esc(ch.n), `${cs.att}/${cs.n} solved · ${cs.acc}% accuracy`, backBtn)}
-    <div class="page">
+    <div class="page">${s === 'c' && STUDY_OF[ci] ? `<a class="gl tap sbanner" href="#/study/${STUDY_OF[ci]}" style="margin-top:14px;display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:rgba(255,176,32,.45)">${IC.bulb}<div style="flex:1"><b>Study this chapter</b><div class="small muted">Interactive theory, flashcards, drills and pattern-wise PYQs</div></div>${IC.next}</a>` : ''}
       <div class="chips" style="margin-top:14px">${[['all', `All questions ${base.length}`], ['bm', `Bookmarks ${nb}`], ['mis', `Mistakes ${nm}`]].map(([v, l]) => `<button class="chip ${f.tab === v ? 'on' : ''}" data-a="pf" data-k="${s + ci}" data-f="tab" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="gl flat" style="margin-top:12px;padding:12px"><div class="row">
         <select class="inp" data-ch="pfsel" data-k="${s + ci}" data-f="coll">${colls.map(c => `<option value="${c.key}" ${f.coll === c.key ? 'selected' : ''}>${esc(c.key === 'all' ? 'All papers' : (c.kick === 'JEE Main' ? c.label : c.label))}</option>`).join('')}</select>
@@ -3171,9 +3425,9 @@ ACT.check = () => {
   const q = QIX[P.id]; if (!q || P.checked) return;
   const ni = $('#numin'); if (ni && ni.value.trim() && !(P.sel && P.sel.o != null)) P.sel = { v: ni.value.trim() };
   if (!P.sel) { toast2('Pick an option or type an answer first'); const a = $('#ansarea'); a.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 280 }); return; }
-  const ok = A.checkAns(q, P.sel); record(q, ok, P.sel.o != null ? 'ABCD'[P.sel.o] : P.sel.v, Math.round(pEl() * 1000), 'p'); paint(ok, q);
+  const pend = setPending(); const ok = A.checkAns(q, P.sel); record(q, ok, P.sel.o != null ? 'ABCD'[P.sel.o] : P.sel.v, Math.round(pEl() * 1000), 'p'); paint(ok, q); setDoneCheck(pend, q.id);
 };
-ACT.selfmark = el => { const q = QIX[P.id]; const ok = el.dataset.v === '1'; record(q, ok, null, Math.round(pEl() * 1000), 'p'); P.checked = true; $('#fbarea').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${ok ? IC.ok : IC.xc}<div>Marked ${ok ? 'correct' : 'wrong'} · ${mmss(pEl())}</div></div>`; $('#attarea').innerHTML = attChips(q); A.buzz(12); };
+ACT.selfmark = el => { const q = QIX[P.id]; const ok = el.dataset.v === '1'; const pend = setPending(); setTimeout(() => setDoneCheck(pend, q.id), 0); record(q, ok, null, Math.round(pEl() * 1000), 'p'); P.checked = true; $('#fbarea').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${ok ? IC.ok : IC.xc}<div>Marked ${ok ? 'correct' : 'wrong'} · ${mmss(pEl())}</div></div>`; $('#attarea').innerHTML = attChips(q); A.buzz(12); };
 ACT.reattempt = () => { go(); };
 ACT.showsol = () => { const q = QIX[P.id]; $('#solarea').innerHTML = `<div class="kicker" style="margin-bottom:8px">Worked hint</div><div class="solimg"><img src="${q.sol}" width="${q.sw}" height="${q.sh}" alt="Worked hint"></div>`; };
 ACT.hcvkey = el => { const ch = BANK[el.dataset.s].chapters[Number(el.dataset.c)]; sheet(`<h3>HCV answer key</h3><div class="small muted" style="margin-bottom:10px">Match the “HCV n” tag on the question.</div>${ch.hk.map(h => `<div class="solimg" style="margin-bottom:10px"><img src="${h[0]}" width="${h[1]}" height="${h[2]}" alt="HCV key"></div>`).join('')}`); };
@@ -3206,6 +3460,11 @@ document.addEventListener('keydown', e => {
   else if (k === 'arrowright') ACT.qnext(); else if (k === 'arrowleft') ACT.qprev();
   else if (k === 'p' && !$('#sheet')) ptToggle();
 });
+
+/* a practice set is complete when its last unattempted question gets answered */
+function setPending() { const c = A.ctx; return c && c.ids && c.ids.length >= 3 ? c.ids.filter(x => !status(x)) : null; }
+function setDoneCheck(pend, id) { if (!pend || pend.length !== 1 || pend[0] !== id) return; const c = A.ctx; const ok = c.ids.filter(x => status(x) === 'ok').length;
+  setTimeout(() => celebrate({ big: true, title: 'Set complete', sub: `${c.title} · ${ok} / ${c.ids.length} correct`, ms: 2200 }), 650); }
 
 /* ===== Mock tests: builder, CBT exam screen, result, review ===== */
 const TH = { // Theta Academy test syllabus → bank chapter numbers (1-based)
@@ -3400,7 +3659,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); const m = mock(); if (!m || m.done) return;
   if (k === 'p' || k === 'escape') { e.preventDefault(); if (m.paused) ACT.cbtresume(); else ACT.cbtpause(); }
 });
-ACT.dosubmit = () => { closeSheet(); submitMock(); };
+ACT.dosubmit = () => { closeSheet(); submitMock(); setTimeout(() => celebrate({ big: true, title: 'Mock submitted', sub: 'Your result and analysis are ready' }), 400); };
 function scoreMock(m) {
   let score = 0, max = 0, ok = 0, bad = 0, skip = 0; const per = {}, chap = {}, sec = { mcq: { n: 0, ok: 0, bad: 0, skip: 0 }, num: { n: 0, ok: 0, bad: 0, skip: 0 } }; const rows = [];
   m.qids.forEach((id, i) => {
@@ -3654,6 +3913,524 @@ ACT.restore = async el => {
 };
 ACT.resetprog = () => sheet(`<h3>Reset practice data?</h3><div class="small muted" style="margin-bottom:16px">This deletes every attempt, bookmark and mock on this device. Your planner stays. It cannot be undone — export a backup first if unsure.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn danger" data-a="doreset">Delete practice data</button></div>`);
 ACT.doreset = () => { ST.at = {}; ST.bm = {}; ST.mocks = {}; ST.cur = null; ST.cleared = {}; ST.last = null; save(true); closeSheet(); toast2('Practice data cleared'); go(); };
+
+/* ===== Study (chemistry): master-file chapters rebuilt as interactive theory, cards, drills and PYQ practice ===== */
+const SCH = [ // master-file chapters; data in study/c/<id>.json  (br: phy / inorg / org)
+  { id: 'mole', br: 'phy', n: 'Mole Concept & Stoichiometry', num: '1', bank: [0, 7], ready: true },
+  { id: 'atom', br: 'phy', n: 'Atomic Structure', num: '2', bank: [1], ready: true },
+  { id: 'gas', br: 'phy', n: 'Gaseous & Liquid State', num: '3', bank: [], ready: true },
+  { id: 'thermo', br: 'phy', n: 'Thermodynamics & Thermochemistry', num: '4', bank: [4], ready: true },
+  { id: 'equil', br: 'phy', n: 'Chemical Equilibrium', num: '5', bank: [5], ready: true },
+  { id: 'ionic', br: 'phy', n: 'Ionic Equilibrium', num: '6', bank: [6], ready: true },
+  { id: 'sol', br: 'phy', n: 'Solutions & Colligative Properties', num: '7', bank: [8], ready: true },
+  { id: 'elec', br: 'phy', n: 'Electrochemistry', num: '8', bank: [9], ready: true },
+  { id: 'kin', br: 'phy', n: 'Chemical Kinetics & Nuclear Chemistry', num: '9', bank: [10], ready: true },
+  { id: 'solid', br: 'phy', n: 'Solid State', num: '10', bank: [], ready: true },
+  { id: 'surf', br: 'phy', n: 'Surface Chemistry', num: '11', bank: [], ready: true },
+  { id: 'pgrand', br: 'phy', n: 'Formula Sheet & Grand Revision', num: 'G', bank: [], ready: true },
+  { id: 'per', br: 'inorg', n: 'Periodic Table & Periodicity', num: '1', bank: [2], ready: true },
+  { id: 'bond', br: 'inorg', n: 'Chemical Bonding & Molecular Structure', num: '2', bank: [3], ready: true },
+  { id: 'pbl', br: 'inorg', n: 'p-Block Elements (Groups 13–18)', num: '3', bank: [11, 12], ready: true },
+  { id: 'dbl', br: 'inorg', n: 'd- and f-Block Elements', num: '4', bank: [13], ready: true },
+  { id: 'coord', br: 'inorg', n: 'Coordination Compounds', num: '5', bank: [14], ready: true },
+  { id: 'igrand', br: 'inorg', n: 'Grand Revision — Inorganic', num: 'G', bank: [], ready: true },
+  { id: 'goc', br: 'org', n: 'General Organic Chemistry', num: '1', bank: [15, 16, 17], ready: true },
+  { id: 'mech', br: 'org', n: 'Reaction Mechanisms', num: '2', bank: [], ready: true },
+  { id: 'hyd', br: 'org', n: 'Hydrocarbons', num: '3', bank: [18], ready: true },
+  { id: 'red', br: 'org', n: 'Reduction Toolkit', num: '4', bank: [], ready: true },
+  { id: 'oxi', br: 'org', n: 'Oxidation Toolkit & Redox Charts', num: '5', bank: [], ready: true },
+  { id: 'halo', br: 'org', n: 'Haloalkanes & Haloarenes', num: '6', bank: [19], ready: true },
+  { id: 'alc', br: 'org', n: 'Alcohols, Phenols & Ethers', num: '7', bank: [20], ready: true },
+  { id: 'ald', br: 'org', n: 'Aldehydes, Ketones & Carboxylic Acids', num: '8', bank: [21, 22], ready: true },
+  { id: 'amn', br: 'org', n: 'Amines & Diazonium Salts', num: '9', bank: [23], ready: true },
+  { id: 'grand', br: 'org', n: 'Grand Revision — Organic', num: 'G', bank: [], ready: true },
+];
+const BRN = { phy: 'Physical chemistry', inorg: 'Inorganic chemistry', org: 'Organic chemistry' };
+const STUDY_OF = { 0: 'mole', 7: 'mole', 1: 'atom', 4: 'thermo', 5: 'equil', 6: 'ionic', 8: 'sol', 9: 'elec', 10: 'kin', 2: 'per', 3: 'bond', 11: 'pbl', 12: 'pbl', 13: 'dbl', 14: 'coord',
+  15: 'goc', 16: 'goc', 17: 'goc', 18: 'hyd', 19: 'halo', 20: 'alc', 21: 'ald', 22: 'ald', 23: 'amn' }; // bank chapter -> study chapter
+const SD = {};
+const sst = () => { const s = ST.study || (ST.study = {}); ['read', 'chk', 'fey', 'srs', 'rc', 'ord', 'lab', 'mx', 'mcq'].forEach(k => { if (!s[k]) s[k] = {}; }); return s; };
+async function loadSD(id) {
+  if (SD[id]) return SD[id];
+  const d = await fetch(`study/c/${id}.json`).then(r => { if (!r.ok) throw new Error('Chapter file not found'); return r.json(); });
+  d.sec = {}; d.sections.forEach((s, i) => { s.i = i; d.sec[s.id] = s; });
+  d.fl = {}; d.flash.forEach(f => d.fl[f.id] = f);
+  SD[id] = d; return d;
+}
+const KM = {
+  concept: ['Concept', '#38bdf8', '◆'], reaction: ['Reaction', '#2dd4bf', '⇄'], reagent: ['Reagent card', '#facc15', 'R'], adv: ['JEE Advanced', '#c4b5fd', '★'],
+  must: ['Must-know', '#f87171', '#'], apply: ['How to apply', '#34d399', '➜'], special: ['Special case', '#f472b6', '✦'], mech: ['Mechanism', '#818cf8', '↷'],
+  trap: ['Trap / exception', '#fb923c', '⚠'], recall: ['Active recall', '#22d3ee', '?'], ncert: ['NCERT', '#60a5fa', 'N'], conv: ['Conversions', '#34d399', '⇢'],
+  formula: ['Formula card', '#818cf8', 'Σ'], pyq: ['PYQ pattern', '#60a5fa', '◎'], named: ['Named reaction', '#2dd4bf', '⚑'], outcome: ['Important outcome', '#4ade80', '➤'],
+  shortcut: ['Shortcut', '#facc15', '⚡'], graph: ['Graph', '#a5b4fc', '↗'], derive: ['Derivation', '#c084fc', '∂'], feyn: ['Feynman check', '#fbbf24', '✎'],
+};
+const snum = n => String(n || '').replace(/^\w+\./, '');
+const stx = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+const sshuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const SB = id => `#/study/${id}`;
+
+/* ---------- mastery ---------- */
+function patAcc(d, codes) {
+  let n = 0, att = 0, ok = 0;
+  codes.forEach(c => (d.patterns[c] ? d.patterns[c].qids : []).forEach(id => { n++; const s = status(id); if (s) { att++; if (s === 'ok') ok++; } }));
+  return { n, att, ok };
+}
+function secMastery(d, s) {
+  const st = sst(); const read = st.read[d.id + ':' + s.id] ? 1 : 0; const ck = st.chk[d.id + ':' + s.id]; const chk = ck ? ck[0] / ck[1] : 0;
+  const pa = patAcc(d, s.pats || []);
+  if (pa.n) return Math.round(100 * (0.25 * read + 0.3 * chk + 0.45 * (pa.ok / pa.n)));
+  return Math.round(100 * (s.check.length ? 0.45 * read + 0.55 * chk : read));
+}
+function chMastery(d) { const L = d.sections; return L.length ? Math.round(L.reduce((a, s) => a + secMastery(d, s), 0) / L.length) : 0; }
+function srsDue(d) { const s = sst().srs, t = today(); let due = 0, nw = 0, learned = 0; d.flash.forEach(f => { const c = s[d.id + ':' + f.id]; if (!c) nw++; else { learned++; if (c.due <= t) due++; } }); return { due, nw, learned }; }
+
+/* ---------- block renderers ---------- */
+function figHTML(d, id, mode) {
+  const f = d.figs[id]; if (!f) return '';
+  const w = Math.round(f.w * 1.6);
+  return `<figure class="sfig ${mode === 'fit' ? 'fit' : ''} ${f.dk ? 'dk' : ''}" data-w="${f.w}"><div class="sfig-in"><img src="${f.f}" alt="" loading="lazy" decoding="async" style="width:${w}px;aspect-ratio:${f.w}/${f.h}"></div>
+    <div class="sfig-bar"><span class="sfig-hint">⇆ swipe for more</span><button class="sfb" data-a="sfit">${mode === 'fit' ? 'Magnify' : 'Fit to screen'}</button><button class="sfb" data-a="szoom" data-src="${f.f}" data-w="${f.w}" ${f.dk ? 'data-dk="1"' : ''}>${IC.zoom}Zoom</button></div></figure>`;
+}
+function figOvf(root) { $$('.sfig', root).forEach(fg => { const i = $('.sfig-in', fg); fg.classList.toggle('ovf', !fg.classList.contains('fit') && i.scrollWidth > i.clientWidth + 6); }); }
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.closest('.sfig')) figOvf(e.target.closest('.sfig').parentNode); }, true);
+window.addEventListener('resize', () => figOvf(document));
+const isMark = c => /^(✔|✘|✓|✗|△|—)/.test(stx(c));
+function tableHTML(rows, opt = {}) {
+  if (!rows || !rows.length) return '';
+  const bold = c => /^<b/.test(c || '');
+  const hdrLike = r => r.every((c, i) => { const t = stx(c); if (i === 0 && /^(#|No\.?|—)?$/.test(t)) return true; return t.length > 0 && t.length <= 28 && t.split(/\s+/).length <= 4 && /^[A-Z]/.test(t) && !/[→=>⁺₂₃]/.test(t); });
+  const head = rows.length > 1 && ((rows[0].every(bold) && !rows[1].every(bold)) || (!rows[0].every(bold) && rows.length > 2 && hdrLike(rows[0]) && !hdrLike(rows[1]))) ? rows[0] : null;
+  const body = head ? rows.slice(1) : rows; const n = Math.max(...rows.map(r => r.length));
+  const marks = body.length > 2 && body.flatMap(r => r.slice(1)).filter(isMark).length >= 0.6 * body.flatMap(r => r.slice(1)).length;
+  if (marks && head && !opt.plain) return matrixHTML(head, body, opt);
+  const lab = i => head ? stx(head[i]) : '';
+  const cls = n >= 4 ? 'wide' : n === 3 ? 'mid' : 'narrow';
+  const quiz = body.length >= 3 && n >= 2 && !opt.noquiz;
+  return `<div class="stbl ${cls}" data-q="0">${quiz ? `<div class="stbl-tools"><button class="chip sm" data-a="stquiz">${IC.eye}Self-test</button><span class="tiny dim">hides the answers — tap a cell to reveal</span></div>` : ''}
+    <table>${head ? `<thead><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map((c, i) => `<td data-l="${esc(lab(i))}" ${i ? 'class="qa"' : ''}><div>${c || '—'}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+/* ✔/✘ matrices (reagent selectivity): pick a row → see every column as a coloured result; quiz one cell at a time */
+function matrixHTML(head, body, opt) {
+  const k = 'mx' + Math.random().toString(36).slice(2, 7);
+  const cell = c => { const t = stx(c); const k2 = /^(✔|✓)/.test(t) ? 'ok' : /^(✘|✗)/.test(t) ? 'no' : /^△/.test(t) ? 'cond' : 'na'; return `<span class="mxv ${k2}">${c || '—'}</span>`; };
+  const rowsJSON = esc(JSON.stringify({ h: head.map(stx), r: body.map(r => r.map(stx)) }));
+  return `<div class="mx" id="${k}" data-m="${rowsJSON}">
+    <div class="mx-tabs hscroll">${body.map((r, i) => `<button class="chip ${i ? '' : 'on'}" data-a="mxpick" data-i="${i}">${stx(r[0]).slice(0, 34)}</button>`).join('')}</div>
+    ${body.map((r, i) => `<div class="mx-row ${i ? 'hide' : ''}" data-i="${i}">${r.slice(1).map((c, j) => `<div class="mx-c"><span class="mx-h">${head[j + 1]}</span>${cell(c)}</div>`).join('')}</div>`).join('')}
+    <div class="row" style="margin-top:10px"><button class="btn sm" data-a="mxfull">${IC.grid}Full table</button><button class="btn sm" data-a="mxquiz">${IC.target}Quiz me on this table</button></div>
+    <div class="mx-full hide">${tableHTML([head, ...body], { noquiz: true, plain: true })}</div><div class="mx-q"></div></div>`;
+}
+function itemHTML(d, x) {
+  if (x.t === 'li') return `<li>${x.h}</li>`;
+  if (x.t === 'p') return `<p>${x.h}</p>`;
+  if (x.t === 'sub') return `<div class="ssub">${x.h}</div>`;
+  if (x.t === 'fig') return figHTML(d, x.id);
+  if (x.t === 'table') return tableHTML(x.rows);
+  if (x.t === 'callout') return `<div class="scall ${x.k || ''}">${x.h}</div>`;
+  return '';
+}
+function itemsHTML(d, items) { // group consecutive <li> into one list
+  let out = '', ul = false;
+  items.forEach(x => { if (x.t === 'li') { if (!ul) { out += '<ul class="sul">'; ul = true; } } else if (ul) { out += '</ul>'; ul = false; } out += itemHTML(d, x); });
+  if (ul) out += '</ul>'; return out;
+}
+function reactionBody(d, b) {
+  const kv = b.body.find(x => x.t === 'kv');
+  const main = b.body.filter(x => x.t !== 'kv' && !x.g), mech = b.body.filter(x => x.g === 'mech'), trap = b.body.filter(x => x.g === 'trap');
+  const figsMain = main.filter(x => x.t === 'fig'), notes = main.filter(x => x.t !== 'fig');
+  let h = '';
+  if (kv) h += `<div class="rx"><div class="rx-l"><span>What it does</span><div>${kv.does || ''}</div></div><div class="rx-l"><span>Reagent</span><div>${kv.reagent || ''}</div></div><div class="rx-l"><span>Spot it</span><div>${kv.spot || ''}</div></div>
+    ${kv.product || figsMain.length ? `<button class="rx-pred" data-a="srev">${IC.eye}<span>Predict the product — then tap to check</span></button>
+    <div class="rx-ans hide">${kv.product ? `<div class="rx-l prod"><span>Major product</span><div>${kv.product}</div></div>` : ''}${figsMain.map(f => figHTML(d, f.id)).join('')}</div>` : ''}</div>`;
+  else h += figsMain.map(f => figHTML(d, f.id)).join('');
+  if (notes.length) h += `<div class="snotes">${itemsHTML(d, notes)}</div>`;
+  if (mech.length) h += `<details class="sdet mech"><summary>${KM.mech[2]} Mechanism — arrow pushing</summary>${itemsHTML(d, mech)}</details>`;
+  if (trap.length) h += `<div class="strap"><b>⚠ Traps &amp; exceptions</b>${itemsHTML(d, trap)}</div>`;
+  return h;
+}
+function cardHTML(d, b, sid, i) {
+  const km = KM[b.k] || KM.concept; const pills = (b.pills || []).map(p => `<span class="spill ${/ADV/.test(p) ? 'adv' : /PYQ/.test(p) ? 'pyq' : /NCERT/.test(p) ? 'ncert' : ''}">${esc(p)}</span>`).join('');
+  const body = b.k === 'reaction' || b.body.some(x => x.t === 'kv') ? reactionBody(d, b) : itemsHTML(d, b.body.map(x => x.g === 'mech' || x.g === 'trap' ? x : x));
+  const art = `<article class="scard k-${b.k} ${b.adv ? 'is-adv' : ''}" style="--kc:${km[1]}" id="b-${sid}-${i}"><header><i>${km[2]}</i><h3>${b.title}</h3><span class="lab">${km[0]}</span></header>${pills ? `<div class="spills">${pills}</div>` : ''}<div class="sbody">${body}</div></article>`;
+  return b.extra ? `<details class="xdepth"><summary><span>Extra depth</span>${esc(b.plain)} <span class="tiny dim">· low PYQ weight — open if you have time</span></summary>${art}</details>` : art;
+}
+function patMini(d, code) {
+  const p = d.patterns[code]; if (!p) return ''; const pa = patAcc(d, [code]);
+  return `<a class="spat" href="${SB(d.id)}/pyq/${code}" style="--kc:${KM.pyq[1]}"><div class="spat-c">${code}</div><div class="spat-t"><b>${esc(p.title)}</b><span>${p.n} PYQs · ${p.years.slice(0, 4).join(', ') || 'book'} · relevance ${esc(p.rel || '—')} · ${pa.n} in your bank${pa.att ? ` · ${pa.ok}/${pa.att} correct` : ''}</span></div>${IC.next}</a>`;
+}
+function mcqHTML(b, key) {
+  const ans = 'ABCD'.indexOf(stx(b.ans).replace(/[()]/g, '').trim()[0]);
+  return `<div class="smcq" data-key="${esc(key)}" data-ans="${ans}"><div class="smcq-h"><span class="tag v">${esc(b.title)}</span><span class="tiny dim">${esc((b.src || '').replace(/\s*\(.*$/, ''))}</span></div>
+    <div class="smcq-q">${b.q}</div>${b.opts.length ? `<div class="smcq-o">${b.opts.map((o, i) => `<button class="opt" data-a="smcq" data-i="${i}"><span class="L">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}</div>` : `<button class="btn sm" data-a="smcqshow">Show answer</button>`}
+    <div class="smcq-s hide">${ans < 0 ? `<div class="ok-ans">Answer: ${esc(b.ans)}</div>` : ''}${b.idea ? `<div class="sidea"><b>Idea</b> ${b.idea}</div>` : ''}${b.sol ? `<div>${b.sol}</div>` : ''}${b.gain ? `<div class="sgain"><b>Gain</b> ${b.gain}</div>` : ''}</div></div>`;
+}
+function solvedHTML(b) {
+  return `<div class="ssolved"><div class="smcq-h"><span class="tag t">Solved example</span><b>${esc(b.title)}</b></div><div class="smcq-q">${b.q}</div>
+    <div class="steps">${b.steps.map((s, i) => `<div class="step hide" data-i="${i}"><span>${i + 1}</span><div>${s}</div></div>`).join('')}</div>
+    <div class="ok-ans hide">Answer: ${b.ans}</div><button class="btn sm" data-a="sstep">${IC.next}Try it first — then reveal step 1</button></div>`;
+}
+function blockHTML(d, b, sid, i) {
+  if (b.t === 'card') return cardHTML(d, b, sid, i);
+  if (b.t === 'pyqref') return patMini(d, b.code);
+  if (b.t === 'mcq') return mcqHTML(b, `${d.id}:${sid}:${i}`);
+  if (b.t === 'solved') return solvedHTML(b);
+  return itemHTML(d, b);
+}
+
+/* ---------- small interactive pieces ---------- */
+function checkHTML(d, s) {
+  if (!s.check.length) return '';
+  const prev = sst().chk[d.id + ':' + s.id];
+  return `<section class="scheck" data-key="${d.id}:${s.id}" data-n="${s.check.length}"><div class="sec">Check yourself${prev ? `<span class="tag ${prev[0] === prev[1] ? 'ok' : 'w'}" style="margin-left:auto">last: ${prev[0]}/${prev[1]}</span>` : ''}</div>
+    ${s.check.map((c, qi) => `<div class="smcq ck" data-ans="${c.a}" data-qi="${qi}"><div class="smcq-q"><b>${qi + 1}.</b> ${esc(c.q)}</div><div class="smcq-o">${c.o.map((o, i) => `<button class="opt" data-a="smcq" data-i="${i}"><span class="L">${'ABCD'[i]}</span><span>${esc(o)}</span></button>`).join('')}</div><div class="smcq-s hide">${c.wh || esc(c.w)}</div></div>`).join('')}
+    <div class="ckscore hide"></div></section>`;
+}
+function feynHTML(d, s) {
+  if (!s.feyn) return ''; const r = sst().fey[d.id + ':' + s.id];
+  return `<section class="sfey" data-key="${d.id}:${s.id}"><div class="sec">Explain it in your own words</div><div class="gl flat"><div class="kicker" style="color:#fbbf24">Feynman check</div><p style="margin:6px 0 10px;font-weight:600">${esc(s.feyn.q)}</p>
+    <textarea class="inp" rows="3" placeholder="Say it aloud or type it here first…" style="width:100%"></textarea>
+    <button class="btn sm" data-a="sfey" style="margin-top:8px">${IC.eye}Compare with the model answer</button><div class="sfey-a hide"><p>${s.feyn.ah || esc(s.feyn.a)}</p><div class="row">How close were you?
+    ${[['2', 'Got it'], ['1', 'Partly'], ['0', 'Not yet']].map(([v, l]) => `<button class="chip ${r != null && String(r) === v ? 'on' : ''}" data-a="sfeyr" data-v="${v}">${l}</button>`).join('')}</div></div></div></section>`;
+}
+
+/* ---------- views ---------- */
+const chQ = d => (BANK.c && d.bank.ch.length) ? d.bank.ch.flatMap(i => BANK.c.byCh[i] || []) : [];
+const hasDrill = d => !!(d.lab.rows.length || d.orders.length || mxQuizFrom(d).length);
+const sTabs = (d, cur) => `<div class="hscroll stabs">${[['', 'Overview'], ['learn', 'Learn'], ['reagents', 'Reagents & ladders'], ['cards', 'Revision cards'], ['flash', 'Flashcards'], ['pyq', 'PYQ practice'], ['drill', 'Drills'], ['fast', 'Fast revision'], ['sheet', 'Cheat sheet']]
+  .filter(([k]) => k !== 'drill' || hasDrill(d)).map(([k, l]) => `<a class="chip ${cur === k ? 'on' : ''}" href="${SB(d.id)}${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
+
+VIEWS.study = {
+  nav: 'study',
+  async render(args, q) {
+    const id = args[0];
+    if (!id) return studyHome();
+    const [d] = await Promise.all([loadSD(id), loadBank('c')]); const mode = args[1] || '';
+    sst().last = { id, mode, sec: args[2] || null, t: Date.now() }; save();
+    const f = { '': chOverview, learn: learnView, reagents: reagentsView, cards: cardsView, flash: flashView, pyq: pyqView, drill: drillView, fast: fastView, sheet: sheetView }[mode] || chOverview;
+    return f(d, args.slice(2), q);
+  },
+  after(args) { studyAfter(args); },
+};
+DEPTH.study = 1;
+
+function studyHome() {
+  return loadBank('c').then(b => {
+    const st = sst(); const ready = SCH.filter(c => c.ready);
+    const taken = new Set(ready.flatMap(c => c.bank).concat([24, 25]));
+    const rest = b.chapters.map((c, i) => ({ c, i })).filter(x => !taken.has(x.i));
+    const card1 = c => { const d = SD[c.id]; const np = c.bank.reduce((a, i) => a + b.byCh[i].filter(q => q.k === 'pyq').length, 0);
+      const bk = c.bank.length ? (c.bank.length > 1 || b.chapters[c.bank[0]].n.toLowerCase() !== c.n.toLowerCase() ? c.bank.map(i => b.chapters[i].n).join(' + ') + ' · ' : '') + np + ' PYQs' : c.id === 'grand' ? 'Whole of organic · pattern index' : 'Toolkit chapter · links to PYQ patterns';
+      return `<a class="gl tap schcard" href="${SB(c.id)}"><div class="kicker">Chapter ${c.num}</div><b>${esc(c.n)}</b><span class="small muted">${esc(bk)}</span>${d ? `<div class="row small" style="margin-top:8px"><span class="tag t">${chMastery(d)}% mastered</span><span class="tag w">${srsDue(d).due} cards due</span></div>` : '<div class="small dim" style="margin-top:8px">Tap to open</div>'}</a>`; };
+    const groups = ['phy', 'inorg', 'org'].map(br => { const L = ready.filter(c => c.br === br); return `<div class="sec" id="sbr-${br}">${BRN[br]} · ${L.length} chapters</div><div class="grid g2">${L.map(card1).join('')}</div>`; }).join('');
+    const last = st.last && st.last.id && SCH.some(c => c.id === st.last.id) ? `<a class="gl tap sbanner" href="${SB(st.last.id)}${st.last.mode ? '/' + st.last.mode : ''}${st.last.sec ? '/' + st.last.sec : ''}" style="margin-top:12px;display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit">${IC.play}<div><b>Continue</b><div class="small muted">${esc((SCH.find(c => c.id === st.last.id) || {}).n || '')}</div></div></a>` : '';
+    return `${appbar('Study', 'Chemistry · from your master files')}<div class="page">
+      <div class="gl hero" style="margin-top:14px"><div class="kicker">Chemistry study room</div><h2>Learn it. Test it. Own it.</h2><p class="small muted" style="max-width:560px">Every chapter rebuilt from your Physical, Inorganic and Organic master files: interactive theory, reagent maps, flashcards with spaced repetition, revision cards, drills and the PYQs of each pattern — all in one place.</p><span class="stripe"></span></div>
+      <div class="hscroll" style="margin-top:12px">${['phy', 'inorg', 'org'].map(br => `<button class="chip" data-a="sbrjump" data-br="${br}">${BRN[br]}</button>`).join('')}</div>
+      ${last}${groups}
+      <div class="gl flat small muted" style="margin-top:12px"><b>Biomolecules</b> and <b>Salt Analysis</b> are not in your master files, so they have no study chapter yet — practise their PYQs in the PYQ section.</div></div>`;
+  });
+}
+
+function chOverview(d) {
+  const st = sst(); const m = chMastery(d); const due = srsDue(d); const totPYQ = Object.values(d.patterns).reduce((a, p) => a + (+p.n || 0), 0);
+  const bankN = Object.values(d.patterns).reduce((a, p) => a + p.qids.length, 0);
+  const tiles = [
+    ['learn', IC.book, 'Learn', `${d.sections.length} sections · interactive theory`], ['reagents', IC.grid, 'Reagents & ladders', 'what reduces / oxidises what, orders, tests'],
+    ['cards', IC.rev, 'Revision cards', `${d.cards.length} traps, special cases, true/false`], ['flash', IC.bolt, 'Flashcards', `${due.due} due · ${due.nw} new`],
+    ['pyq', IC.target, 'PYQ practice', Object.keys(d.patterns).length ? `${Object.keys(d.patterns).length} patterns · ${bankN} PYQs by pattern` : `${d.related.length} linked patterns`], ['drill', IC.flag, 'Drills', [d.lab.rows.length && 'test lab', d.orders.length && 'order games', mxQuizFrom(d).length && 'reagent quiz'].filter(Boolean).join(' · ') || 'section checks'],
+    ['fast', IC.clock, 'Fast revision', '15-minute last-day run'], ['sheet', IC.plan, 'Cheat sheet', 'one dense screen'],
+  ].filter(t => t[0] !== 'drill' || hasDrill(d));
+  return `${appbar(esc(d.title), 'Chemistry · study room', `<a class="iconbtn" href="#/study" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, '')}
+    <div class="gl hero schero"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><div class="kicker">${d.num === 'G' ? 'Grand revision' : 'Chapter ' + esc(d.num)} · master file</div><h2>${esc(d.title)}</h2><p class="small muted">${esc(d.hero.blurb)}</p>
+      <div class="chips" style="margin-top:8px">${d.hero.tags.map(t => `<span class="tag t">${esc(t)}</span>`).join('')}</div></div><div>${ring(m, 92, 0, 'var(--chem)', m + '%')}<div class="tiny dim" style="text-align:center">mastery</div></div></div>
+      <div class="sstats"><div><b>${totPYQ || d.related.length}</b><span>${totPYQ ? 'PYQs analysed' : 'linked patterns'}</span></div><div><b>${chQ(d).length || bankN}</b><span>to practise here</span></div><div><b>${d.flash.length}</b><span>flashcards</span></div><div><b>${d.cards.length}</b><span>revision cards</span></div></div><span class="stripe"></span></div>
+    <div class="grid g2 stiles">${tiles.map(([k, ic, t, s]) => `<a class="gl tap stile" href="${SB(d.id)}/${k}">${ic}<b>${t}</b><span>${s}</span></a>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><label class="chk"><input type="checkbox" data-ch="smain" ${st.mainOnly ? 'checked' : ''}>JEE Main mode — hide JEE Advanced-only depth</label></div>
+    <div class="sec">Sections</div><div class="lst slist">${d.sections.map(s => { const sm = secMastery(d, s); const rd = st.read[d.id + ':' + s.id];
+      return `<a class="li ${s.adv && st.mainOnly ? 'dimmed' : ''}" href="${SB(d.id)}/learn/${s.id}" style="text-decoration:none;color:inherit"><span class="n">${esc(snum(s.num))}</span><div class="t"><b>${esc(s.plain)}</b><span class="small dim">${s.blocks.length} blocks${s.check.length ? ` · ${s.check.length} check${s.check.length > 1 ? 's' : ''}` : ''}${s.pats.length ? ` · ${s.pats.join(' ')}` : ''}${s.adv ? ' · <span style="color:#c4b5fd">Advanced</span>' : ''}</span>${bar(sm, 'var(--chem)')}</div>${rd ? `<span class="tag ok">read</span>` : ''}</a>`; }).join('')}</div>
+    <div class="gl flat" style="margin-top:16px"><div class="kicker" style="color:var(--warn)">Left out on purpose</div><ul class="sul small">${d.leftout.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>`;
+}
+
+function learnView(d, args) {
+  const sid = args[0] || d.sections[0].id; const s = d.sec[sid] || d.sections[0]; const st = sst();
+  const prev = d.sections[s.i - 1], next = d.sections[s.i + 1];
+  const blocks = s.blocks.map((b, i) => (st.mainOnly && b.adv) ? '' : blockHTML(d, b, s.id, i)).join('');
+  const pats = s.pats.length ? `<section><div class="sec">Practise this section's PYQs</div><div class="lst">${s.pats.map(c => { const p = d.patterns[c]; const pa = patAcc(d, [c]); return `<div class="li" data-a="spq" data-code="${c}"><span class="n">${c}</span><div class="t"><b>${esc(p.title)}</b><span class="small dim">${pa.n} questions · ${pa.att ? `${pa.ok}/${pa.att} correct` : 'not started'}</span></div><span class="btn sm pri">Practise</span></div>`; }).join('')}</div></section>` : '';
+  return `${appbar(esc(s.plain), `${esc(s.num)} · ${esc(d.title)}`, `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`, `<button class="iconbtn" data-a="ssecs" aria-label="Sections">${IC.grid}</button>`)}<div class="page slearn">${sTabs(d, 'learn')}
+    <details class="ckey"><summary>Colour key</summary><div><em class=kname>named reaction / test</em> <em class=kreag>reagent</em> <em class=kcond>condition</em> <em class=kres>→ product / result</em> <em class=kcon>key concept</em> <em class=kwarn>not · only · never (traps)</em> <em class=kcount>carbon count</em> <mark>must-remember</mark></div></details>
+    <div class="shead">${s.sub ? `<p class="muted">${s.sub}</p>` : ''}${s.adv ? '<span class="tag v">JEE Advanced depth</span>' : ''}${st.mainOnly && s.blocks.some(b => b.adv) ? '<span class="tag">Main mode: Advanced-only blocks hidden</span>' : ''}</div>
+    ${blocks}${checkHTML(d, s)}${feynHTML(d, s)}${pats}
+    <div class="snav" id="sread">${prev ? `<a class="btn" href="${SB(d.id)}/learn/${prev.id}">${IC.back}${esc(prev.num)}</a>` : '<span></span>'}<button class="btn ${st.read[d.id + ':' + s.id] ? '' : 'pri'}" data-a="sdone" data-key="${d.id}:${s.id}">${st.read[d.id + ':' + s.id] ? IC.check + 'Section done' : 'Mark section done'}</button>${next ? `<a class="btn" href="${SB(d.id)}/learn/${next.id}">${esc(next.num)}${IC.next}</a>` : '<span></span>'}</div></div>`;
+}
+
+function reagentsView(d) {
+  const pick = []; d.sections.forEach(s => s.blocks.forEach((b, i) => { if (b.t === 'card' && !b.extra && (['reagent', 'must', 'formula'].includes(b.k) || (b.k === 'apply' && b.body.some(x => x.t === 'table')))) pick.push(cardHTML(d, b, s.id, i)); }));
+  return `${appbar('Reagents & ladders', esc(d.title), `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'reagents')}
+    ${d.orders.length ? `<div class="sec">Ordering drills — tap from lowest to highest</div>` : ''}<div class="grid g2 sordgrid">${d.orders.map((o, i) => `<div class="gl flat sord" data-i="${i}"><b>${esc(o.t)}</b><div class="small dim">${o.items.length} items</div><button class="btn sm" data-a="sord" data-i="${i}" style="margin-top:8px">${IC.target}Test me</button><div class="sord-w"></div></div>`).join('')}</div>
+    <div class="sec">Reagent maps, ladders &amp; tables</div>${pick.join('')}</div>`;
+}
+
+/* revision cards: one at a time */
+const RCV = {};
+function cardsView(d, args, q) {
+  const kinds = [['all', 'All'], ['trap', 'Traps'], ['special', 'Special cases'], ['red', 'Red list'], ['tf', 'True / false'], ['myth', 'Wrong idea → reality'], ['see', 'See → think'], ['line', 'Key lines']].filter(([k]) => k === 'all' || d.cards.some(c => c.k === k));
+  const f = q.f || 'all'; const st = sst().rc;
+  let L = d.cards.filter(c => f === 'all' || c.k === f);
+  L = L.slice().sort((a, b) => ((st[d.id + ':' + a.id] || 0) - (st[d.id + ':' + b.id] || 0)));
+  const weak = L.filter(c => st[d.id + ':' + c.id] === -1).length;
+  RCV.L = sshuf(L.filter(c => !st[d.id + ':' + c.id] || st[d.id + ':' + c.id] < 1)).concat(sshuf(L.filter(c => st[d.id + ':' + c.id] >= 1))); RCV.i = 0; RCV.d = d;
+  return `${appbar('Revision cards', `${L.length} cards · ${weak} marked "review again"`, `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'cards')}
+    <div class="hscroll" style="margin-top:4px">${kinds.map(([k, l]) => `<a class="chip ${f === k ? 'on' : ''}" href="${SB(d.id)}/cards?f=${k}">${l} <span class="c">${k === 'all' ? d.cards.length : d.cards.filter(c => c.k === k).length}</span></a>`).join('')}</div>
+    <div id="rcbox" class="rcbox"></div></div>`;
+}
+function rcPaint() {
+  const box = $('#rcbox'); if (!box || !RCV.L) return; const d = RCV.d; const c = RCV.L[RCV.i];
+  if (!c) { box.innerHTML = `<div class="gl" style="text-align:center"><h3>Deck done ✓</h3><p class="muted">Cards you marked "review again" come first next time.</p><a class="btn pri" href="${location.hash}">Go again</a></div>`; return; }
+  const km = { trap: ['Trap', '#fb923c'], special: ['Special case', '#f472b6'], red: ['Red list', '#f87171'], tf: ['True or false?', '#22d3ee'], see: ['See → think', '#34d399'], line: ['Key line', '#facc15'], myth: ['Tempting wrong idea', '#fb7185'] }[c.k];
+  let inner = '';
+  if (c.k === 'tf') { const showTrue = Math.random() < .5; RCV.tf = showTrue; inner = `<div class="small dim">${esc(c.topic || '')}</div><p class="rcq">${showTrue ? c.h : c.false}</p><div class="row"><button class="btn" data-a="rctf" data-v="1">True</button><button class="btn" data-a="rctf" data-v="0">False</button></div><div class="rca hide"><p><b>True statement:</b> ${c.h}</p><p><b>The usual false twist:</b> ${c.false}</p></div>`; }
+  else if (c.k === 'see') inner = `<div class="small dim">If you see</div><p class="rcq">${c.h}</p><button class="btn sm" data-a="rcflip">${IC.eye}What do you think first?</button><div class="rca hide"><p><b>Think first:</b> ${c.think}</p>${c.check ? `<p><b>Then check:</b> ${c.check}</p>` : ''}${c.not ? `<p><b>Don't fall for:</b> ${c.not}</p>` : ''}</div>`;
+  else if (c.k === 'myth') inner = `<div class="small dim">Examiners hope you believe this</div><p class="rcq">${c.h}</p><button class="btn sm" data-a="rcflip">${IC.eye}What is the reality?</button><div class="rca hide"><p><b>Reality:</b> ${c.think}</p></div>`;
+  else inner = `<p class="rcq">${c.h}</p>${c.from ? `<div class="small dim">from: ${esc(c.from)}</div>` : ''}`;
+  box.innerHTML = `<div class="rcard" style="--kc:${km[1]}"><div class="row"><span class="tag" style="color:${km[1]};border-color:${km[1]}66">${km[0]}</span><span class="tiny dim" style="margin-left:auto">${RCV.i + 1} / ${RCV.L.length}</span></div>${inner}</div>
+    <div class="row rcbtns"><button class="btn" data-a="rcrate" data-v="-1">${IC.rev}Review again</button><button class="btn pri" data-a="rcrate" data-v="1">${IC.check}Knew it</button></div><div class="tiny dim" style="text-align:center;margin-top:8px">Swipe left / right to move</div>`;
+  A.onSwipe(box, () => { RCV.i = Math.min(RCV.L.length, RCV.i + 1); rcPaint(); }, () => { RCV.i = Math.max(0, RCV.i - 1); rcPaint(); });
+}
+
+/* flashcards with spaced repetition */
+const FLK = { reaction: 'Reactions', recall: 'Active recall', flash: 'Quick facts', name: 'Named reactions', order: 'Orders & ladders', conv: 'Conversions', ncert: 'NCERT', formula: 'Formulas' };
+const FV = {};
+function flashView(d, args, q) {
+  const s = sst().srs, t = today(); const kinds = Object.entries(FLK).filter(([k]) => d.flash.some(x => x.k === k)); kinds.unshift(['all', 'All']);
+  const f = q.f || 'all'; const pool = d.flash.filter(x => f === 'all' || x.k === f);
+  const due = pool.filter(x => { const c = s[d.id + ':' + x.id]; return c && c.due <= t; }); const nw = pool.filter(x => !s[d.id + ':' + x.id]);
+  FV.Q = sshuf(due).concat(sshuf(nw).slice(0, 20)); FV.i = 0; FV.d = d; FV.done = 0;
+  const S = srsDue(d);
+  return `${appbar('Flashcards', `${S.due} due · ${S.nw} new · ${S.learned} learned`, `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'flash')}
+    <div class="hscroll">${kinds.map(([k, l]) => `<a class="chip ${f === k ? 'on' : ''}" href="${SB(d.id)}/flash?f=${k}">${l} <span class="c">${k === 'all' ? d.flash.length : d.flash.filter(x => x.k === k).length}</span></a>`).join('')}</div>
+    <div class="tiny dim" style="margin:6px 2px">Due cards first, then up to 20 new. Again = see it later today · Hard = tomorrow-ish · Good / Easy = longer gaps.</div><div id="flbox"></div></div>`;
+}
+function flPaint() {
+  const box = $('#flbox'); if (!box || !FV.Q) return; const x = FV.Q[FV.i];
+  if (!x) { box.innerHTML = `<div class="gl" style="text-align:center"><h3>${FV.done ? 'Session done ✓' : 'Nothing due right now'}</h3><p class="muted">${FV.done} cards reviewed. Come back tomorrow — the app schedules each card for you.</p></div>`; return; }
+  box.innerHTML = `<div class="flc" data-a="flflip"><div class="flf"><div class="kicker">${FLK[x.k] || ''}</div><div class="flq">${x.f}</div><div class="tiny dim" style="margin-top:14px">Answer in your head, then tap to flip</div></div><div class="flb hide"><div class="flq">${x.f}</div><div class="fla">${x.b}</div></div></div>
+    <div class="row flbtns hide">${[['0', 'Again', 'bad'], ['1', 'Hard', 'warn'], ['2', 'Good', ''], ['3', 'Easy', 'pri']].map(([v, l, c]) => `<button class="btn ${c}" data-a="flgrade" data-v="${v}">${l}</button>`).join('')}</div><div class="tiny dim" style="text-align:center;margin-top:8px">${FV.i + 1} / ${FV.Q.length}</div>`;
+}
+function srsGrade(key, g) {
+  const s = sst().srs; const c = s[key] || { iv: 0, ef: 2.5, n: 0 }; const t = today();
+  if (g === 0) { c.n = 0; c.iv = 0; c.ef = Math.max(1.3, c.ef - .2); c.due = t; }
+  else if (g === 1) { c.iv = Math.max(1, Math.round(c.iv * 1.2)); c.ef = Math.max(1.3, c.ef - .15); c.n++; }
+  else if (g === 2) { c.iv = c.n === 0 ? 1 : c.n === 1 ? 3 : Math.round(c.iv * c.ef); c.n++; }
+  else { c.iv = c.n === 0 ? 3 : Math.round(Math.max(c.iv, 1) * c.ef * 1.3); c.ef += .15; c.n++; }
+  if (g > 0) c.due = addD(t, c.iv); c.last = t; s[key] = c; save();
+}
+
+/* PYQ patterns */
+function pyqView(d, args) {
+  const code = args[0];
+  if (code && d.patterns[code]) {
+    const p = d.patterns[code]; const pa = patAcc(d, [code]); const sec = p.sec && d.sec[p.sec];
+    return `${appbar(`${code} · ${esc(p.title)}`, `${p.n} PYQs${p.rel ? ` analysed · relevance ${esc(p.rel)}` : ' in your bank'}`, `<a class="iconbtn" href="${SB(d.id)}/pyq" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'pyq')}
+      <div class="gl" style="--kc:${KM.pyq[1]}"><div class="row"><span class="tag t">${p.n} PYQs</span>${p.years.length ? `<span class="tag">${esc(p.years.join(', '))}</span>` : ''}${(p.diff || []).map(([n, l]) => `<span class="tag ${l === 'E' ? 'ok' : l === 'M' ? 'w' : 'bad'}">${n} ${{ E: 'Easy', M: 'Medium', H: 'Hard' }[l] || l}</span>`).join('')}</div>
+        ${p.attack.length ? `<div class="sec" style="margin-top:14px">➜ How to attack this pattern</div><ul class="sul">${p.attack.map(a => `<li>${a}</li>`).join('')}</ul>` : ''}
+        <div class="row" style="margin-top:12px"><button class="btn pri" data-a="spq" data-code="${code}">${IC.play}Practise ${pa.n} PYQs${pa.att ? ` (${pa.ok}/${pa.att} correct)` : ''}</button><button class="btn" data-a="spq" data-code="${code}" data-only="todo">Only unsolved / wrong</button>${sec ? `<a class="btn ghost" href="${SB(d.id)}/learn/${sec.id}">${IC.book}Theory: ${esc(sec.num)}</a>` : ''}</div></div>
+      ${p.out.length ? `<div class="sec">${p.out.some(o => o.q) ? 'Worked PYQs from your master file' : 'What the papers tested — outcomes to know'}</div><div class="tiny dim" style="margin:-4px 2px 8px">${p.out.some(o => o.q) ? 'Solve each one first, then reveal the answer and the method.' : 'The exact results these PYQs turned on. Read them, then hit Practise above to solve the questions yourself.'}</div>` : ''}
+      ${p.out.map((o, i) => `<div class="gl flat sout"><div class="row"><span class="tag ${/Adv/.test(o.tag) ? 'v' : 't'}">${esc(o.tag)}</span>${o.diff ? `<span class="tag ${o.diff === 'Easy' ? 'ok' : o.diff === 'Medium' ? 'w' : 'bad'}">${esc(o.diff)}</span>` : ''}</div>
+        ${o.q ? `<div class="wpyq"><div class="wq">${o.q}</div><button class="btn sm" data-a="srev2">${IC.eye}Try it — then show the answer</button><div class="hide">${o.ansh ? `<div class="ok-ans">Ans: ${o.ansh}</div>` : ''}<div class="wsol">⚡ ${o.sol}</div></div></div>` :
+        `${o.figs.map(f => figHTML(d, f)).join('')}${o.ans && o.ans !== 'None' ? `<div class="ok-ans">${esc(o.ans)}</div>` : ''}<div class="smeth">⚡ ${o.sol}</div>${o.gain ? `<div class="sgain"><b>Gain</b> ${o.gain}</div>` : ''}`}</div>`).join('')}</div>`;
+  }
+  const L = Object.values(d.patterns).sort((a, b) => b.qids.length - a.qids.length);
+  const Q = chQ(d), P = Q.filter(q => q.k === 'pyq'), Bo = Q.filter(q => q.k !== 'pyq');
+  const cnt = arr => { let att = 0, ok = 0, bad = 0; arr.forEach(q => { const t = status(q.id); if (t) { att++; if (t === 'ok') ok++; else bad++; } }); return { att, ok, bad }; };
+  const c = cnt(P); const yrs = P.map(q => q.y).filter(Boolean); const mixed = d.mixed.filter(id => QIX[id]);
+  const chapBox = Q.length ? `<div class="gl spqall"><div class="kicker">Whole chapter</div><h3 style="margin:4px 0 2px">All ${P.length} PYQs${Bo.length ? ` + ${Bo.length} boost questions` : ''}</h3>
+      <div class="small muted">${yrs.length ? `${Math.min(...yrs)}–${Math.max(...yrs)} · ` : ''}${c.att} attempted · ${c.ok} correct · ${c.bad} wrong</div>${bar(P.length ? 100 * c.ok / P.length : 0, 'var(--chem)')}
+      <div class="row" style="margin-top:12px"><button class="btn pri" data-a="spqc" data-set="all">${IC.play}Practise all — newest first</button><button class="btn" data-a="spqc" data-set="new">Unattempted (${P.length - c.att})</button><button class="btn" data-a="spqc" data-set="bad">Mistakes (${c.bad})</button>${Bo.length ? `<button class="btn" data-a="spqc" data-set="boost">Boost questions</button>` : ''}</div>
+      <div class="spqopen">${d.bank.ch.map(i => `<a class="btn ghost sm" href="#/chapter/c/${i}">${IC.grid}<span>Open “${esc(BANK.c.chapters[i].n)}” in the PYQ section</span></a>`).join('')}</div></div>` : '';
+  const patBox = L.length ? `<div class="sec">Pattern-wise practice · ${L.length} patterns</div><div class="tiny dim" style="margin:-4px 2px 8px">Each pattern: how to attack it, the outcomes the papers tested, then its PYQs newest first.</div>
+    <div class="lst">${L.map(p => { const pa = patAcc(d, [p.code]); const acc = pa.att ? Math.round(100 * pa.ok / pa.att) : null;
+      return `<a class="li" href="${SB(d.id)}/pyq/${p.code}" style="text-decoration:none;color:inherit"><span class="n">${p.code}</span><div class="t"><b>${esc(p.title)}</b><span class="small dim">${pa.n} to practise · ${p.n} analysed · ${esc(p.years.slice(0, 3).join(', ') || '—')}${acc != null ? ` · ${acc}% correct` : ''}</span>${bar(pa.n ? 100 * pa.ok / pa.n : 0, 'var(--chem)')}</div>${IC.next}</a>`; }).join('')}</div>` : '';
+  const mixBox = mixed.length ? `<div class="sec">Other PYQs of this chapter</div><div class="li gl flat" data-a="spqc" data-set="mixed" style="cursor:pointer"><span class="n">${IC.flag}</span><div class="t"><b>${mixed.length} PYQs not tied to one pattern</b><span class="small dim">mixed-concept and statement questions · ${cnt(mixed.map(id => QIX[id])).ok} correct so far</span></div><span class="btn sm pri">Practise</span></div>` : '';
+  const grp = {}; d.related.forEach(r => (grp[r.ch] = grp[r.ch] || []).push(r));
+  const relBox = d.related.length ? `<div class="sec">${/grand$/.test(d.id) ? 'PYQ pattern index — every chapter' : 'Patterns from other chapters that use this toolkit'}</div>${Object.entries(grp).map(([ch, rs]) => `${/grand$/.test(d.id) || Object.keys(grp).length > 1 ? `<div class="kicker" style="margin:12px 2px 6px">${esc(rs[0].cht)}</div>` : ''}<div class="lst">${rs.map(r => `<a class="li" href="${SB(r.ch)}/pyq/${r.code}" style="text-decoration:none;color:inherit"><span class="n">${r.code}</span><div class="t"><b>${esc(r.title)}</b><span class="small dim">${/grand$/.test(d.id) ? '' : esc(r.cht) + ' · '}${r.n} PYQs to practise · ${r.an || 0} analysed</span></div>${IC.next}</a>`).join('')}</div>`).join('')}` : '';
+  return `${appbar('PYQ practice', Q.length ? `${P.length} PYQs · ${L.length} patterns` : `${d.related.length} linked patterns`, `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'pyq')}
+    ${(d.pnotes || []).length ? `<div class="gl flat spnotes" style="margin-top:6px"><div class="kicker">How JEE asks this chapter</div><ul class="sul small">${d.pnotes.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}${chapBox}${patBox}${mixBox}${relBox}${!Q.length && !L.length ? `<div class="tiny dim" style="margin:10px 2px">This is a toolkit chapter — its questions live inside the chapters above. Tap a pattern to learn how to attack it and practise its PYQs.</div>` : ''}</div>`;
+}
+
+/* drills: test lab · ordering · reagent quiz */
+function drillView(d, args, q) {
+  const tab = q.t || (d.lab.rows.length ? 'lab' : d.orders.length ? 'ord' : 'mx');
+  return `${appbar('Drills', esc(d.title), `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'drill')}
+    <div class="chips">${[['lab', 'Test lab'], ['ord', 'Order games'], ['mx', 'Reagent quiz']].filter(([k]) => k === 'lab' ? d.lab.rows.length : k === 'ord' ? d.orders.length : mxQuizFrom(d).length).map(([k, l]) => `<a class="chip ${tab === k ? 'on' : ''}" href="${SB(d.id)}/drill?t=${k}">${l}</a>`).join('')}</div>
+    <div id="drbox" data-t="${tab}" style="margin-top:12px"></div></div>`;
+}
+const LV = {};
+function labPaint() {
+  const box = $('#drbox'); const d = SD[sst().last.id]; const T = d.lab.tests; if (!LV.L || LV.d !== d) { LV.L = sshuf(d.lab.rows); LV.i = 0; LV.ok = 0; LV.d = d; }
+  const r = LV.L[LV.i];
+  if (!r) { box.innerHTML = `<div class="gl" style="text-align:center"><h3>${LV.ok} / ${LV.L.length} compounds fully right</h3><button class="btn pri" data-a="labagain">Again</button></div><div class="sec">Full table</div>${labTable(d)}`; return; }
+  box.innerHTML = `<div class="gl"><div class="kicker">Compound ${LV.i + 1} / ${LV.L.length}</div><h3 style="margin:6px 0 4px">${esc(r.n)}</h3><div class="small muted">Tap every test that is <b>positive</b>, then check.</div>
+    <div class="chips" style="margin-top:12px">${T.map(([k, l]) => `<button class="chip" data-a="labt" data-k="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
+    <button class="btn pri" data-a="labchk" style="margin-top:14px">Check</button><div class="labres hide"></div></div>`;
+}
+function labTable(d) { const T = d.lab.tests; return `<div class="stbl wide"><table><thead><tr><th>Compound</th>${T.map(t => `<th>${t[1]}</th>`).join('')}</tr></thead><tbody>${d.lab.rows.map(r => `<tr><td data-l="Compound"><div><b>${esc(r.n)}</b><div class="tiny dim">${esc(r.why)}</div></div></td>${T.map(([k, l]) => `<td data-l="${l}"><div><span class="mxv ${r.r[k] ? 'ok' : 'no'}">${r.r[k] ? '✔' : '✘'}</span></div></td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+function ordWidget(o) {
+  const items = sshuf(o.items); let picked = [];
+  return { html: `<div class="ordw"><div class="small dim">Tap from <b>lowest</b> to <b>highest</b>:</div><div class="chips ordpool">${items.map(t => `<button class="chip" data-a="ordtap" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="ordline"></div><div class="ordres"></div></div>`, picked };
+}
+function mxQuizFrom(d) { // every ✔/✘/△ cell from reagent tables
+  const cells = []; d.sections.forEach(s => s.blocks.forEach(b => { if (b.t !== 'card' || b.k !== 'reagent') return; b.body.forEach(x => { if (x.t !== 'table') return; const head = x.rows[0].map(stx); x.rows.slice(1).forEach(r => r.slice(1).forEach((c, j) => { const t = stx(c); if (/^(✔|✘|△)/.test(t)) cells.push({ r: stx(r[0]), c: head[j + 1], v: t[0], full: t, title: stx(b.title) }); })); }); }));
+  return cells;
+}
+function mxPaint() {
+  const box = $('#drbox'); const d = SD[sst().last.id]; if (!LV.mx || LV.md !== d) { LV.mx = sshuf(mxQuizFrom(d)); LV.mi = 0; LV.mok = 0; LV.md = d; }
+  const c = LV.mx[LV.mi]; if (!c) { box.innerHTML = `<div class="gl" style="text-align:center"><h3>${LV.mok} / ${LV.mx.length}</h3><button class="btn pri" data-a="mxagain">Again</button></div>`; return; }
+  box.innerHTML = `<div class="gl"><div class="kicker">${esc(c.title.split('(')[0])} · ${LV.mi + 1} / ${LV.mx.length} · score ${LV.mok}</div><h3 style="margin:8px 0">${esc(c.r)} <span class="dim">on</span> ${esc(c.c)}?</h3>
+    <div class="row">${[['✔', 'Reacts ✔'], ['✘', 'Untouched ✘'], ['△', 'Conditional △']].map(([v, l]) => `<button class="btn" data-a="mxans" data-v="${v}">${l}</button>`).join('')}</div><div class="mxres hide"></div></div>`;
+}
+
+/* fast revision + cheat sheet */
+function fastView(d) {
+  const lines = d.cards.filter(c => c.k === 'line'), red = d.cards.filter(c => c.k === 'red'), see = d.cards.filter(c => c.k === 'see'), myth = d.cards.filter(c => c.k === 'myth');
+  const all = d.sections.flatMap(s => s.blocks).filter(b => b.t === 'card');
+  const lads = all.filter(b => /ladder|Order of|Orders as|Rate orders|^Ladders/i.test(b.plain) && b.body.some(x => x.t === 'table')).slice(0, 3);
+  const test = all.find(b => /^Master test table|Distinction tests|distinguishing/i.test(b.plain) && b.body.some(x => x.t === 'table'));
+  const orders = d.flash.filter(f => f.k === 'order');
+  let n = 0; const H = t => `<div class="sec">${++n} · ${t}</div>`;
+  return `${appbar('Fast revision', '15 minutes · last-day run', `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`, `<button class="timer" data-a="fasttimer" id="fastt">${IC.clock}15:00</button>`)}<div class="page sfast">${sTabs(d, 'fast')}
+    ${lines.length ? `${H(`The ${lines.length} lines that answer most questions`)}<ol class="sol">${lines.map(c => `<li>${c.h}</li>`).join('')}</ol>` : ''}
+    ${lads.length ? H('Ladders') + lads.map(b => `<div class="small muted" style="margin:8px 2px 4px"><b>${b.title}</b></div>${tableHTML(b.body.find(x => x.t === 'table').rows)}`).join('') : orders.length ? `${H('Orders')}${tableHTML([['<b>Series</b>', '<b>Order</b>'], ...orders.slice(0, 20).map(f => [f.f.replace(/<br>.*$/, ''), f.b])])}` : ''}
+    ${test ? `${H('Which test is positive')}${tableHTML(test.body.find(x => x.t === 'table').rows)}` : ''}
+    ${see.length ? `${H('See → think')}${tableHTML([['<b>If you see</b>', '<b>Think first</b>', ...(see.some(c => c.check) ? ['<b>Then check</b>'] : []), ...(see.some(c => c.not) ? ["<b>Don't fall for</b>"] : [])], ...see.map(c => [c.h, c.think, ...(see.some(x => x.check) ? [c.check || '—'] : []), ...(see.some(x => x.not) ? [c.not || '—'] : [])])])}` : ''}
+    ${myth.length ? `${H('Tempting wrong ideas')}${tableHTML([['<b>Wrong idea</b>', '<b>Reality</b>'], ...myth.map(c => [c.h, c.think])])}` : ''}
+    ${red.length ? `${H('Red list')}<ul class="sul">${red.map(c => `<li>${c.h}</li>`).join('')}</ul>` : ''}
+    <a class="btn pri block" href="${SB(d.id)}/flash" style="margin-top:16px">${IC.bolt}Finish with due flashcards</a></div>`;
+}
+function sheetView(d) {
+  const rows = []; d.sections.forEach(s => { if (sst().mainOnly && s.adv) return; const rx = s.blocks.filter(b => b.t === 'card' && b.body.some(x => x.t === 'kv'));
+    if (rx.length) rows.push(`<div class="sec">${esc(s.num)} · ${esc(s.plain)}</div><div class="cheat">${rx.map(b => { const kv = b.body.find(x => x.t === 'kv'); const f = b.body.find(x => x.t === 'fig' && !x.g);
+      return `<div class="chrow"><b>${stx(b.title)}</b><div><span class="dim">Reagent</span> ${kv.reagent || ''}</div><div><span class="dim">→</span> ${kv.product || ''}</div>${f ? figHTML(d, f.id, 'fit') : ''}</div>`; }).join('')}</div>`); });
+  return `${appbar('Cheat sheet', esc(d.title), `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'sheet')}
+    ${d.pdf ? `<div class="gl flat row" style="margin-top:4px"><div style="flex:1"><b>Printable cheat-sheet PDF</b><div class="small muted">The compact A4 sheet made for your test.</div></div><a class="btn sm" href="study/pdf/${d.id}.pdf" target="_blank" rel="noopener">${IC.dl}Open PDF</a></div>` : ''}
+    ${rows.join('')}${sheetExtra(d, rows.length)}</div>`;
+}
+function sheetExtra(d, had) { // chapters with few reaction cards: ladders, tables and lines on one screen
+  const out = []; const mo = sst().mainOnly;
+  d.sections.forEach(s => { if (mo && s.adv) return; const tb = s.blocks.filter(b => b.t === 'card' && !b.extra && !(mo && b.adv) && ['must', 'formula', 'named', 'shortcut'].includes(b.k) && b.body.some(x => x.t === 'table'));
+    if (tb.length) out.push(`<div class="sec">${esc(s.num)} · ${esc(s.plain)}</div>${tb.map(b => `<div class="small muted" style="margin:8px 2px 4px"><b>${b.title}</b></div>${b.body.filter(x => x.t === 'table').map(x => tableHTML(x.rows, { noquiz: true })).join('')}`).join('')}`); });
+  if (had >= 6) return out.length ? `<details class="sdet" style="margin-top:14px"><summary>Tables &amp; ladders</summary>${out.join('')}</details>` : '';
+  return out.join('');
+}
+
+/* after render: wire up stateful widgets */
+function studyAfter(args) {
+  const mode = args[1]; setTimeout(() => figOvf(document), 60);
+  $$('details.sdet, details.xdepth').forEach(dt => dt.addEventListener('toggle', () => figOvf(dt)));
+  if (mode === 'cards') rcPaint();
+  if (mode === 'flash') flPaint();
+  if (mode === 'drill') { const t = $('#drbox') && $('#drbox').dataset.t; if (t === 'lab') labPaint(); else if (t === 'mx') mxPaint(); else ordPaintAll(); }
+  if (mode === 'learn') {
+    const el = $('#sread'); if (el && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { const k = `${args[0]}:${args[2] || SD[args[0]].sections[0].id}`; if (!sst().read[k]) { sst().read[k] = Date.now(); save(); const bt = $('#sread [data-a="sdone"]'); if (bt) { bt.innerHTML = IC.check + 'Section done'; bt.classList.remove('pri'); celebrate({ el: bt, label: 'Section read' }); } } io.disconnect(); } }, { threshold: .6 }); io.observe(el); VIEWS._leave = () => io.disconnect(); }
+  }
+}
+function ordPaintAll() { const d = SD[sst().last.id]; $('#drbox').innerHTML = d.orders.map((o, i) => `<div class="gl flat sord" data-i="${i}" style="margin-bottom:10px"><b>${esc(o.t)}</b><div class="sord-w"></div></div>`).join(''); $$('#drbox .sord').forEach(el => ordStart(el, d)); }
+function ordStart(el, d) { const o = d.orders[+el.dataset.i]; const w = ordWidget(o); const box = $('.sord-w', el); box.innerHTML = w.html; box._picked = []; box._o = o; }
+
+
+/* ---------- completion animations ---------- */
+const CELE_C = ['#2dd4bf', '#facc15', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#a78bfa'];
+function celebrate(o = {}) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (o.big) {
+    document.querySelectorAll('.cele').forEach(x => x.remove());
+    const parts = calm ? '' : Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20 + Math.random() * 10}deg;--d:${70 + Math.random() * 60}px;--c:${CELE_C[i % CELE_C.length]};--t:${Math.random() * 120}ms"></i>`).join('');
+    const el = document.createElement('div'); el.className = 'cele' + (calm ? ' calm' : ''); el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="cele-in"><div class="cele-ic"><div class="cele-p">${parts}</div><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="cr" cx="60" cy="60" r="52"/><path class="ck" d="M37 62 l16 16 l31 -34"/></svg></div><b>${esc(o.title || 'Done')}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>`;
+    document.body.append(el); A.buzz([14, 50, 22]);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+    el.addEventListener('click', close); setTimeout(close, o.ms || 1700);
+    return;
+  }
+  const r = o.rect || (o.el && o.el.getBoundingClientRect()); if (!r) return;
+  const m = document.createElement('div'); m.className = 'cele-mini ' + (o.kind || 'ok');
+  m.style.left = (r.left + r.width / 2) + 'px'; m.style.top = (r.top + r.height / 2) + 'px';
+  const parts = calm || o.kind === 'again' ? '' : Array.from({ length: 8 }, (_, i) => `<i style="--a:${i * 45}deg;--c:${CELE_C[i % CELE_C.length]}"></i>`).join('');
+  m.innerHTML = `${parts}<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/>${o.kind === 'again' ? '<path d="M31 18a9 9 0 1 0 2 9M33 13v6h-6"/>' : '<path class="ck" d="M14 25 l7 7 l13 -15"/>'}</svg>${o.label ? `<b>${esc(o.label)}</b>` : ''}`;
+  document.body.append(m); setTimeout(() => m.remove(), 950);
+}
+function chapterDoneCheck(id) { const d = SD[id]; if (!d) return false; const st = sst(); return d.sections.every(s => st.read[id + ':' + s.id]); }
+
+/* ---------- actions ---------- */
+ACT.szoom = el => { const z = document.createElement('div'); z.className = 'zoomer szoomer' + (el.dataset.dk ? ' dk' : ''); const w = Math.round(+el.dataset.w * 2.2); z.innerHTML = `<button class="iconbtn x" aria-label="Close">${IC.x}</button><div class="szin"><img src="${el.dataset.src}" alt="" style="width:${w}px"></div><div class="szhint">Drag to move around · pinch to zoom more · tap ✕ to close</div>`; z.onclick = e => { if (e.target.closest('.x') || e.target === z) z.remove(); }; document.body.append(z); };
+ACT.sfit = el => { const fg = el.closest('.sfig'); const fit = fg.classList.toggle('fit'); el.textContent = fit ? 'Magnify' : 'Fit to screen'; figOvf(fg.parentNode); };
+ACT.srev = el => { el.classList.add('hide'); el.nextElementSibling.classList.remove('hide'); figOvf(el.parentNode); A.buzz(8); };
+ACT.srev2 = el => { el.classList.add('hide'); el.nextElementSibling.classList.remove('hide'); };
+ACT.stquiz = el => { const t = el.closest('.stbl'); const on = t.dataset.q !== '1'; t.dataset.q = on ? '1' : '0'; el.classList.toggle('on', on); $$('td.qa', t).forEach(td => td.classList.toggle('hid', on)); };
+document.addEventListener('click', e => { const td = e.target.closest('.stbl td.hid'); if (td) td.classList.remove('hid'); });
+ACT.mxpick = el => { const m = el.closest('.mx'); $$('.mx-tabs .chip', m).forEach(c => c.classList.toggle('on', c === el)); $$('.mx-row', m).forEach(r => r.classList.toggle('hide', r.dataset.i !== el.dataset.i)); };
+ACT.mxfull = el => { const m = el.closest('.mx'); $('.mx-full', m).classList.toggle('hide'); };
+ACT.mxquiz = el => { const m = el.closest('.mx'); const D = JSON.parse(m.dataset.m); const cells = []; D.r.forEach(r => r.slice(1).forEach((c, j) => { if (/^(✔|✘|△)/.test(c)) cells.push({ r: r[0], c: D.h[j + 1], v: c[0], full: c }); }));
+  const x = cells[Math.floor(Math.random() * cells.length)]; const q = $('.mx-q', m);
+  q.innerHTML = `<div class="gl flat mxqbox" style="margin-top:10px"><button class="iconbtn sm mxqx" data-a="mxqclose" aria-label="Close quiz">${IC.x}</button><b>${esc(x.r)}</b> on <b>${esc(x.c)}</b>?<div class="row" style="margin-top:8px">${['✔', '✘', '△'].map(v => `<button class="chip" data-a="mxqa" data-v="${v}" data-r="${esc(x.v)}" data-full="${esc(x.full)}">${v}</button>`).join('')}</div><div class="mxres small"></div></div>`; };
+ACT.sbrjump = el => { const t = document.getElementById('sbr-' + el.dataset.br); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+ACT.mxqclose = el => { const m = el.closest('.mx'); $('.mx-q', m).innerHTML = ''; };
+ACT.mxqa = el => { const ok = el.dataset.v === el.dataset.r; const r = el.closest('.gl').querySelector('.mxres'); r.innerHTML = `<span style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? 'Right' : 'Not quite'}</span> — ${esc(el.dataset.full)} <button class="chip sm" data-a="mxquiz">Next</button> <button class="chip sm" data-a="mxqclose">Close</button>`; A.buzz(ok ? 10 : 40); };
+ACT.smcq = el => {
+  const box = el.closest('.smcq'); if (box.dataset.done) return; box.dataset.done = 1; const i = +el.dataset.i, a = +box.dataset.ans; const ok = i === a;
+  $$('.opt', box).forEach((b, j) => { b.classList.toggle('right', j === a); if (j === i && !ok) b.classList.add('wrong'); b.disabled = true; });
+  $('.smcq-s', box).classList.remove('hide'); A.buzz(ok ? 12 : 50);
+  if (box.dataset.key) { sst().mcq[box.dataset.key] = ok ? 1 : 0; save(); }
+  const ck = box.closest('.scheck'); if (ck) { const all = $$('.smcq', ck); if (all.every(b => b.dataset.done)) { const n = all.filter(b => $('.opt.right', b) && !$('.opt.wrong', b)).length; const key = ck.dataset.key; sst().chk[key] = [n, all.length]; save(); setTimeout(() => celebrate({ big: true, title: n === all.length ? 'Clean sweep!' : 'Checks complete', sub: `${n} / ${all.length} correct${n === all.length ? '' : ' — re-read the cards for the ones you missed'}` }), 500); const sc = $('.ckscore', ck); sc.classList.remove('hide'); sc.innerHTML = `<div class="gl flat" style="text-align:center"><b style="font-size:20px">${n} / ${all.length}</b><div class="small muted">${n === all.length ? 'Clean sweep — section mastered on checks.' : 'Re-read the cards above for the ones you missed.'}</div></div>`; } }
+};
+ACT.smcqshow = el => { el.classList.add('hide'); $('.smcq-s', el.closest('.smcq')).classList.remove('hide'); };
+ACT.sstep = el => { const b = el.closest('.ssolved'); const hid = $$('.step.hide', b); if (hid.length) { hid[0].classList.remove('hide'); el.innerHTML = hid.length > 1 ? `${IC.next}Next step` : `${IC.check}Show the answer`; } else { $('.ok-ans', b).classList.remove('hide'); el.remove(); } };
+ACT.sfey = el => { el.classList.add('hide'); el.nextElementSibling.classList.remove('hide'); };
+ACT.sfeyr = el => { const box = el.closest('.sfey'); sst().fey[box.dataset.key] = +el.dataset.v; save(); if (el.dataset.v === '2') celebrate({ el, label: 'Locked in' }); $$('.chip', box).forEach(c => c.classList.toggle('on', c === el)); toast2(el.dataset.v === '2' ? 'Nice — locked in' : 'Saved — this section stays on your weak list'); };
+ACT.sdone = el => { const k = el.dataset.key; const st = sst(); if (st.read[k]) delete st.read[k]; else st.read[k] = Date.now(); save(); el.innerHTML = st.read[k] ? IC.check + 'Section done' : 'Mark section done'; el.classList.toggle('pri', !st.read[k]); A.buzz(10);
+  if (st.read[k]) { const [id, sid] = k.split(':'); const d = SD[id], sec = d && d.sec[sid]; if (chapterDoneCheck(id)) celebrate({ big: true, title: 'Chapter complete!', sub: `${d.title} — every section done`, ms: 2300 }); else celebrate({ big: true, title: 'Section complete', sub: sec ? `${snum(sec.num)} · ${sec.plain}` : '' }); } };
+ACT.ssecs = () => { const id = sst().last.id, d = SD[id]; sheet(`<h3>Sections</h3><div class="lst">${d.sections.map(s => `<a class="li" href="${SB(id)}/learn/${s.id}" style="text-decoration:none;color:inherit"><span class="n">${esc(snum(s.num))}</span><div class="t"><b>${esc(s.plain)}</b></div>${sst().read[id + ':' + s.id] ? '<span class="tag ok">read</span>' : ''}</a>`).join('')}</div>`); };
+document.addEventListener('click', e => { if (e.target.closest('#sheet .lst a')) closeSheet(); });
+ACT.spq = async el => {
+  const d = SD[sst().last.id]; const p = d.patterns[el.dataset.code]; await loadBank('c');
+  let ids = p.qids.filter(id => QIX[id]); if (el.dataset.only) ids = ids.filter(id => status(id) !== 'ok');
+  if (!ids.length) { toast2(el.dataset.only ? 'All solved correctly ✓' : 'No questions for this pattern yet'); return; }
+  ids.sort((a, b) => (QIX[b].y || 0) - (QIX[a].y || 0));
+  A.ctx = { ids, title: `${p.code} · ${p.title}`, back: location.hash }; A.nav('#/q/' + ids[0]);
+};
+ACT.spqc = async el => {
+  const d = SD[sst().last.id]; await loadBank('c'); const set = el.dataset.set;
+  let L = set === 'mixed' ? d.mixed.filter(id => QIX[id]).map(id => QIX[id]) : chQ(d);
+  if (['all', 'new', 'bad'].includes(set)) L = L.filter(q => q.k === 'pyq'); if (set === 'boost') L = L.filter(q => q.k !== 'pyq');
+  if (set === 'new') L = L.filter(q => !status(q.id)); if (set === 'bad') L = L.filter(q => status(q.id) === 'bad');
+  if (!L.length) { toast2(set === 'bad' ? 'No mistakes here ✓' : set === 'new' ? 'Every PYQ attempted ✓' : 'Nothing to practise'); return; }
+  L.sort((a, b) => (b.y || 0) - (a.y || 0));
+  const nm = { all: 'All PYQs', new: 'Unattempted PYQs', bad: 'Mistakes', boost: 'Boost questions', mixed: 'Other PYQs' }[set];
+  A.ctx = { ids: L.map(q => q.id), title: `${d.title} · ${nm}`, back: location.hash }; A.nav('#/q/' + L[0].id);
+};
+ACT.rcrate = el => { const c = RCV.L[RCV.i]; const card = $('.rcard'); const rect = card && card.getBoundingClientRect(); sst().rc[RCV.d.id + ':' + c.id] = +el.dataset.v; save(); RCV.i++;
+  celebrate({ rect, kind: el.dataset.v === '1' ? 'ok' : 'again', label: el.dataset.v === '1' ? 'Got it' : 'Back in the deck' }); rcPaint(); A.buzz(8);
+  if (RCV.i >= RCV.L.length) setTimeout(() => celebrate({ big: true, title: 'Deck complete', sub: `${RCV.L.length} revision cards gone through` }), 420); };
+ACT.rcflip = el => { el.classList.add('hide'); $('.rca').classList.remove('hide'); };
+ACT.rctf = el => { const said = el.dataset.v === '1'; const ok = said === RCV.tf; $$('[data-a="rctf"]').forEach(b => b.disabled = true); el.classList.add(ok ? 'right' : 'wrong'); el.innerHTML = (ok ? '✔ ' : '✘ ') + el.textContent; $('.rca').classList.remove('hide'); A.buzz(ok ? 12 : 50); };
+ACT.flflip = () => { const c = $('.flc'); if (!c || c.dataset.f) return; c.dataset.f = 1; $('.flf', c).classList.add('hide'); $('.flb', c).classList.remove('hide'); $('.flbtns').classList.remove('hide'); };
+ACT.flgrade = el => { const x = FV.Q[FV.i]; const g = +el.dataset.v; const card = $('.flc'); const rect = card && card.getBoundingClientRect(); srsGrade(FV.d.id + ':' + x.id, g); FV.done++; if (g === 0) FV.Q.push(x); FV.i++;
+  celebrate({ rect, kind: g === 0 ? 'again' : 'ok', label: ['See again soon', 'Revised', 'Revised', 'Revised · easy'][g] }); flPaint(); A.buzz(8);
+  if (FV.i >= FV.Q.length) setTimeout(() => celebrate({ big: true, title: 'Flashcards done', sub: `${FV.done} card${FV.done > 1 ? 's' : ''} revised · next ones are scheduled` }), 420); };
+ACT.labt = el => { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.classList.toggle('on', on); };
+ACT.labchk = el => { const r = LV.L[LV.i]; const box = el.closest('.gl'); let all = true; $$('[data-a="labt"]', box).forEach(b => { const pos = !!r.r[b.dataset.k], said = b.getAttribute('aria-pressed') === 'true'; b.disabled = true; b.classList.add(pos ? 'right' : 'nope'); if (pos !== said) { all = false; b.classList.add('miss'); } });
+  if (all) { LV.ok++; celebrate({ el: box.querySelector('h3') || box, label: 'All correct' }); } const res = $('.labres', box); res.classList.remove('hide'); res.innerHTML = `<p style="margin:12px 0 6px"><b style="color:${all ? 'var(--ok)' : 'var(--warn)'}">${all ? 'All correct ✓' : 'Not quite — green chips are the positive tests'}</b></p><p class="small muted">${esc(r.why)}</p><button class="btn pri sm" data-a="labnext">Next compound</button>`; el.remove(); A.buzz(all ? 12 : 40); };
+ACT.labnext = () => { LV.i++; labPaint(); if (LV.i >= LV.L.length) celebrate({ big: true, title: 'Test lab complete', sub: `${LV.ok} / ${LV.L.length} compounds fully right` }); };
+ACT.labagain = () => { LV.L = null; labPaint(); };
+ACT.mxans = el => { const c = LV.mx[LV.mi]; const ok = el.dataset.v === c.v; if (ok) LV.mok++; const box = el.closest('.gl'); $$('[data-a="mxans"]', box).forEach(b => b.disabled = true); el.classList.add(ok ? 'right' : 'wrong'); const r = $('.mxres', box); r.classList.remove('hide'); r.innerHTML = `<p class="small" style="margin-top:10px">${esc(c.full)}</p><button class="btn pri sm" data-a="mxnext">Next</button>`; A.buzz(ok ? 10 : 40); };
+ACT.mxnext = () => { LV.mi++; mxPaint(); if (LV.mi >= LV.mx.length) celebrate({ big: true, title: 'Reagent quiz complete', sub: `${LV.mok} / ${LV.mx.length} right` }); };
+ACT.mxagain = () => { LV.mx = null; mxPaint(); };
+ACT.sord = el => { const card = el.closest('.sord'); const d = SD[sst().last.id]; el.remove(); ordStart(card, d); };
+ACT.ordtap = el => { const box = el.closest('.sord-w'); if (box._done) return; box._picked.push(el.dataset.v); el.disabled = true; el.classList.add('on'); $('.ordline', box).innerHTML = box._picked.map(t => `<span class="tag t">${esc(t)}</span>`).join(' < ');
+  if (box._picked.length === box._o.items.length) { box._done = 1; const ok = box._picked.every((t, i) => t === box._o.items[i]); if (ok) celebrate({ el: $('.ordline', box), label: 'Perfect order' }); $('.ordres', box).innerHTML = `<div style="margin-top:8px;color:${ok ? 'var(--ok)' : 'var(--warn)'}"><b>${ok ? 'Perfect order ✓' : 'Correct order:'}</b></div>${ok ? '' : `<div class="small">${box._o.items.map(esc).join(' &lt; ')}</div>`}<button class="chip sm" data-a="ordagain" style="margin-top:6px">Again</button>`; sst().ord[box._o.t] = ok ? 1 : 0; save(); A.buzz(ok ? 14 : 40); } };
+ACT.ordagain = el => { const card = el.closest('.sord'); ordStart(card, SD[sst().last.id]); };
+ACT.smain = el => { sst().mainOnly = el.checked; save(); go(); };
+ACT.fasttimer = el => { if (el._t) { clearInterval(el._t); el._t = null; el.innerHTML = `${IC.clock}15:00`; return; } let left = 900; el._t = setInterval(() => { left--; el.innerHTML = `${IC.clock}${mmss(left)}`; if (left <= 0) { clearInterval(el._t); el._t = null; toast2('15 minutes up — finish with flashcards'); A.buzz([30, 60, 30]); } }, 1000); VIEWS._leave = () => clearInterval(el._t); };
+A.studyDue = () => { const L = Object.values(SD); return L.length ? L.reduce((a, d) => a + srsDue(d).due, 0) : null; };
 
 /* ---- boot ---- */
 document.body.classList.toggle('darkq', !!ST.set.darkq); A.applyLook(); try { const rm = localStorage.getItem('amg-restored-msg'); if (rm) { localStorage.removeItem('amg-restored-msg'); setTimeout(() => A.done('Backup restored ✓', JSON.parse(rm).concat(['Everything from the backup is now on this device.'])), 700); } } catch (e) {}
