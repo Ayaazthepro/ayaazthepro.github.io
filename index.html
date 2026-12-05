@@ -583,6 +583,17 @@ select.inp, #planner select:not(.kindsel) { appearance: none; -webkit-appearance
 select.inp:focus, #planner select:focus { outline: none; border-color: rgba(3, 191, 181, .8); box-shadow: var(--n-sh), 0 0 20px -6px rgba(3, 191, 181, .75); }
 select option { background: #062224; color: #fff; }
 
+/* offline downloads */
+.offrow { display: flex; align-items: center; gap: 12px; padding: 10px 0 14px; }
+.offset .offrow + .offrow { border-top: 1px solid var(--line, rgba(255,255,255,.07)); }
+.offrow.slim { padding: 12px 14px; }
+.offrow .offic { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex: none; background: rgba(255,255,255,.05); color: var(--muted, #9aa3b2); }
+.offrow .offic svg { width: 18px; height: 18px; }
+.offrow.offok .offic { color: #4ade80; background: rgba(74,222,128,.1); }
+.offrow.offok .offt { color: #86efac; }
+.offrow .bar i { transition: width .25s ease; }
+.offrow.slim.offok .bar { display: none; }
+
 /* ===== Study section ===== */
 .stabs { margin-top: 10px; }
 .stabs .chip { text-decoration: none; height: 32px; font-size: 12.5px; }
@@ -3279,6 +3290,7 @@ VIEWS.practice = {
       <div class="hscroll" ${st()}>${cs.map(c => { const qs = b.q.filter(c.test); const dn = qs.filter(q => status(q.id)).length; return `<div class="gl tap coll ${c.key === ck ? 'on' : ''}" data-a="coll" data-s="${s}" data-k="${c.key}"><div class="kicker">${c.kick}</div><b>${esc(c.label)}</b><div class="small muted">${qs.length} Qs · ${dn} done</div><div style="margin-top:8px">${bar(pct(dn, qs.length))}</div></div>`; }).join('')}</div>
       <div class="sec" ${st()}>Weak chapter detector</div>
       <div class="gl" ${st()}>${weak.length ? `<div class="lst">${weak.slice(0, 4).map(w => `<a class="li" href="#/chapter/${s}/${w.i}" style="text-decoration:none;color:inherit"><span class="acc" style="background:var(--bad);box-shadow:0 0 10px var(--bad)"></span><div class="t"><b>${esc(w.n)}</b><small>${w.att} attempted · needs practice</small></div><span class="tag bad">${w.acc}%</span></a>`).join('')}</div>` : `<div class="small muted">No weak chapter yet. A chapter is rated only after you attempt at least 5 of its questions, so one or two answers never decide the result.</div>`}<a class="btn sm" href="#/stats" style="margin-top:12px">Full chapter analysis</a></div>
+      <div ${st('margin-top:14px')}>${A.offRow(s, `Use ${SUBJ[s].name} offline`)}</div>
       <div class="sec" ${st()}>Chapters</div>
       <div class="chips" ${st()}>${[['all', 'All'], ['new', 'Not started'], ['weak', 'Weak chapters']].map(([v, l]) => `<button class="chip ${filt === v ? 'on' : ''}" data-a="chf" data-s="${s}" data-v="${v}">${l}</button>`).join('')}<a class="chip" href="#/list/all?s=${s}">All questions list</a></div>
       <div class="lst" style="margin-top:12px">${rows.length ? rows.map((r, j) => `<a class="li" href="#/chapter/${s}/${r.i}" style="text-decoration:none;color:inherit;animation:rise .45s var(--ease) both;animation-delay:${Math.min(j, 16) * 30}ms"><span class="acc"></span>${ring(pct(r.att, r.qs), 34, 3.5, SUBJ[s].col, '')}<div class="t"><b>${esc(r.n)}</b><div style="margin-top:7px">${bar(pct(r.att, r.qs), SUBJ[s].col)}</div></div><span class="pct num">${r.att}/${r.qs} · ${r.acc}%</span></a>`).join('') : `<div class="empty">Nothing here yet.</div>`}</div>
@@ -3523,7 +3535,7 @@ VIEWS.mock = {
     let i = 0; const st = (css = '') => `style="--i:${i++};${css}"`;
     return `${appbar('Mock test', 'Build your own paper, or start from a preset')}
     <div class="page st">
-      ${ST.cur && ST.mocks[ST.cur] && !ST.mocks[ST.cur].done ? `<div class="gl tap" ${st('margin-top:14px;border-color:rgba(255,77,94,.5)')} data-a="resumemock"><div class="row"><span class="tag ${ST.mocks[ST.cur].paused ? '' : 'bad'}">${ST.mocks[ST.cur].paused ? 'PAUSED' : 'LIVE'}</span><b>${esc(ST.mocks[ST.cur].title)}</b><span class="small dim">${mmss(mockLeft(ST.mocks[ST.cur]))} left</span><span class="sp"></span><span class="btn sm pri">Resume</span></div></div>` : ''}
+      ${ST.cur && ST.mocks[ST.cur] && !ST.mocks[ST.cur].done ? `<div class="gl tap" ${st('margin-top:14px;border-color:rgba(255,77,94,.5)')} data-a="resumemock"><div class="row"><span class="tag ${ST.mocks[ST.cur].paused ? '' : 'bad'}">${ST.mocks[ST.cur].paused ? 'PAUSED' : 'LIVE'}</span><b>${esc(ST.mocks[ST.cur].title)}</b><span class="small dim">${mmss(mockLeft(ST.mocks[ST.cur]))} left</span><span class="sp"></span><button class="btn sm ghost" data-a="mockpdf" data-id="${ST.cur}">${IC.dl}PDF</button><span class="btn sm pri">Resume</span></div></div>` : ''}
       <div class="sec" ${st()}>Presets</div>
       <div class="hscroll" ${st()}>${PRESETS.map(p => `<button class="gl tap coll ${mb.preset === p.k ? 'on' : ''}" data-a="preset" data-k="${p.k}" style="text-align:left;color:inherit"><div class="kicker">${p.sub}</div><b style="font-size:18px">${p.label}</b></button>`).join('')}${th ? `<button class="gl tap coll ${mb.preset === 'theta' ? 'on' : ''}" data-a="theta" data-k="${esc(th[0])}" style="text-align:left;color:inherit;border-color:rgba(167,139,250,.45)"><div class="kicker" style="color:var(--mark)">Theta · ${fmtD(th[1])}</div><b style="font-size:18px">${esc(th[0])} syllabus</b></button>` : ''}</div>
       <div class="sec" ${st()}>1 · Subjects</div>
@@ -3539,8 +3551,9 @@ VIEWS.mock = {
         <label class="small muted">Questions <input class="inp num" style="width:84px" type="number" min="1" max="300" value="${mb.n}" data-ch="mbset" data-f="n"></label>
         <label class="small muted">Minutes <input class="inp num" style="width:84px" type="number" min="1" max="400" value="${mb.min}" data-ch="mbset" data-f="min"></label></div>
         <div class="chk-row" style="margin-top:12px"><label class="chk"><input type="checkbox" data-ch="mbchk" data-f="negM" ${mb.negM ? 'checked' : ''}>MCQ −1 for wrong</label><label class="chk"><input type="checkbox" data-ch="mbchk" data-f="negN" ${mb.negN ? 'checked' : ''}>Numerical −1 for wrong</label><label class="chk"><input type="checkbox" data-ch="mbchk" data-f="unatt" ${mb.unatt ? 'checked' : ''}>Unattempted first</label><label class="chk"><input type="checkbox" data-ch="mbchk" data-f="jee" ${mb.jee ? 'checked' : ''}>JEE pattern (20 MCQ + 5 numerical per subject)</label></div></div>
-      <div class="gl" ${st('margin-top:14px;border-color:rgba(3,191,181,.4)')}><div class="row"><div><b>${match.toLocaleString()} questions match</b><div class="small muted">Test will have ${will} · +4 correct${mb.negM ? ', −1 wrong MCQ' : ''}${mb.negN ? ', −1 wrong numerical' : ''} · ${mb.min} min</div></div><span class="sp"></span><button class="btn pri" data-a="startmock" ${will ? '' : 'disabled'}>${IC.flag}Start test</button></div></div>
+      <div class="gl" ${st('margin-top:14px;border-color:rgba(3,191,181,.4)')}><div class="row"><div><b>${match.toLocaleString()} questions match</b><div class="small muted">Test will have ${will} · +4 correct${mb.negM ? ', −1 wrong MCQ' : ''}${mb.negN ? ', −1 wrong numerical' : ''} · ${mb.min} min</div></div><span class="sp"></span><button class="btn pri" data-a="startmock" ${will ? '' : 'disabled'}>${IC.flag}Generate paper</button></div></div>
       <div class="small dim" ${st('margin-top:8px')}>Rank Booster, HCV and questions without an answer key are left out of mocks.</div>
+      <div ${st('margin-top:14px')}>${A.offRow('pcm', 'Take mocks and print papers offline')}</div>
       ${past.length ? `<div class="sec" ${st()}>Your mocks</div><div class="lst" ${st()}>${past.slice(0, 12).map(m => `<a class="li" href="#/result/${m.id}" style="text-decoration:none;color:inherit"><div class="t"><b>${esc(m.title)}</b><small>${new Date(m.end).toLocaleDateString()} · ${m.qids.length} Q · ${m.res.acc}% accuracy</small></div><b class="race" style="font-size:20px">${m.res.score}<span class="small dim" style="font:600 12px var(--f)">/${m.res.max}</span></b></a>`).join('')}</div>` : ''}
     </div>`;
   }
@@ -3556,12 +3569,6 @@ ACT.mbchall = el => { const s = el.dataset.s; A.mb.ch[s] = BANK[s].chapters.map(
 ACT.mbchclr = el => { A.mb.ch[el.dataset.s] = []; redraw(); };
 ACT.mbset = el => { const f = el.dataset.f; A.mb[f] = f === 'type' ? el.value : Math.max(1, Number(el.value) || 1); redraw(); };
 ACT.mbchk = el => { A.mb[el.dataset.f] = el.checked; redraw(); };
-ACT.startmock = () => {
-  const qs = buildQuestions(A.mb); if (!qs.length) { toast2('No questions match'); return; }
-  const id = 'm' + uid(); const mb = A.mb;
-  ST.mocks[id] = { id, title: mb.title || 'Custom mock', qids: qs.map(q => q.id), dur: mb.min, negM: mb.negM, negN: mb.negN, start: 0, ans: {}, mark: {}, vis: {}, time: {}, cur: 0, done: false };
-  ST.cur = id; save(true); lightsOut(() => { ST.mocks[id].start = Date.now(); save(true); A.nav('#/cbt'); });
-};
 function lightsOut(cb) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { cb(); return; }
   const d = document.createElement('div'); d.className = 'lights';
@@ -3700,7 +3707,7 @@ VIEWS.result = {
       ${Object.keys(r.per).length > 1 ? `<div class="sec" ${st()}>Subject-wise</div><div class="gl" ${st()}><div class="tblwrap"><table class="tbl"><thead><tr><th>Subject</th><th class="r">Qs</th><th class="r">Correct</th><th class="r">Wrong</th><th class="r">Score</th></tr></thead><tbody>${Object.entries(r.per).map(([s, x]) => `<tr><td><span class="dot" style="color:${SUBJ[s].col}"></span> ${SUBJ[s].name}</td><td class="r">${x.n}</td><td class="r">${x.ok}</td><td class="r">${x.bad}</td><td class="r"><b>${x.score}</b></td></tr>`).join('')}</tbody></table></div></div>` : ''}
       <div class="sec" ${st()}>Chapter-wise</div>
       <div class="gl" ${st()}><div class="tblwrap"><table class="tbl"><thead><tr><th>Chapter</th><th class="r">Qs</th><th class="r">Correct</th><th class="r">Wrong</th><th class="r">Score</th></tr></thead><tbody>${r.chap.sort((a, b) => a.score - b.score).map(x => `<tr><td><a href="#/chapter/${x.s}/${x.c}" style="color:inherit;text-decoration:none">${esc(BANK[x.s].chapters[x.c].n)}</a></td><td class="r">${x.n}</td><td class="r">${x.ok}</td><td class="r">${x.bad}</td><td class="r"><b style="color:${x.score < 0 ? 'var(--bad)' : 'inherit'}">${x.score}</b></td></tr>`).join('')}</tbody></table></div></div>
-      <div class="row" ${st('margin-top:14px')}><button class="btn pri" data-a="pracwrong" data-id="${m.id}" ${r.bad ? '' : 'disabled'}>Practice wrong questions</button><a class="btn" href="#/mock">New mock test</a><button class="btn ghost" data-a="retake" data-id="${m.id}">${IC.reset}Retake</button></div>
+      <div class="row" ${st('margin-top:14px')}><button class="btn pri" data-a="pracwrong" data-id="${m.id}" ${r.bad ? '' : 'disabled'}>Practice wrong questions</button><a class="btn" href="#/mock">New mock test</a><button class="btn ghost" data-a="retake" data-id="${m.id}">${IC.reset}Retake</button><button class="btn ghost" data-a="mockpdf" data-id="${m.id}">${IC.dl}Paper PDF</button></div>
       <div class="sec" ${st()}>Detailed analysis</div>
       <div class="gl" ${st()}><table class="tbl"><thead><tr><th>Section</th><th class="r">Questions</th><th>Result</th></tr></thead><tbody>
         <tr><td>MCQ</td><td class="r">${r.sec.mcq.n}</td><td>${r.sec.mcq.ok} correct · ${r.sec.mcq.bad} wrong · ${r.sec.mcq.skip} skipped</td></tr>
@@ -3715,6 +3722,224 @@ VIEWS.result = {
 ACT.rvf = el => { A.rvf = el.dataset.v; redraw(); };
 ACT.pracwrong = el => { const m = ST.mocks[el.dataset.id]; const ids = m.res.rows.filter(x => x.r === 'bad').map(x => x.id); A.ctx = { ids, title: 'Wrong in ' + m.title, back: '#/result/' + m.id }; A.nav('#/q/' + ids[0]); };
 ACT.retake = el => { const o = ST.mocks[el.dataset.id]; const id = 'm' + uid(); ST.mocks[id] = { id, title: o.title + ' (retake)', qids: o.qids.slice(), dur: o.dur, negM: o.negM, negN: o.negN, start: 0, ans: {}, mark: {}, vis: {}, time: {}, cur: 0, done: false }; ST.cur = id; save(true); lightsOut(() => { ST.mocks[id].start = Date.now(); save(true); A.nav('#/cbt'); }); };
+
+/* ===== Mock paper → PDF (print / Save as PDF): cover + instructions, questions subject-wise, response sheet ===== */
+const PP_CSS = `
+@font-face{font-family:PPoppins;src:url('fonts/pdf-poppins-400.woff') format('woff');font-weight:400}
+@font-face{font-family:PPoppins;src:url('fonts/pdf-poppins-500.woff') format('woff');font-weight:500}
+@font-face{font-family:PPoppins;src:url('fonts/pdf-poppins-700.woff') format('woff');font-weight:600 700}
+@font-face{font-family:PTermes;src:url('fonts/pdf-termes-400.woff') format('woff');font-weight:400}
+@font-face{font-family:PTermes;src:url('fonts/pdf-termes-700.woff') format('woff');font-weight:600 700}
+#printroot{display:none}
+@media print{
+  @page{size:A4;margin:16mm 17mm 18mm 17mm;
+    @bottom-left{content:__FOOT__;font:500 7.6pt PPoppins,sans-serif;color:#6b7280}
+    @bottom-right{content:"Page " counter(page) " / " counter(pages);font:500 7.6pt PPoppins,sans-serif;color:#6b7280}}
+  html,body{background:#fff!important;color:#111827!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+  body.printing>*:not(#printroot){display:none!important}
+  body.printing::before,body.printing::after,html::before,html::after{display:none!important;content:none!important;background:none!important}
+  :root{--bg:#fff!important;color-scheme:light!important}
+  body.printing #printroot{display:block!important}
+  #printroot{font-family:PPoppins,'Segoe UI',sans-serif;font-weight:400;font-size:10.6pt;line-height:1.65;color:#111827;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printroot *{box-sizing:border-box}
+  #printroot b{font-weight:700;color:#030712}
+  .pp-cover{min-height:245mm;display:flex;flex-direction:column;justify-content:center;padding:0 3mm}
+  .pp-kick{color:#1d4ed8;font-size:9pt;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
+  .pp-h1{font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:40pt;line-height:1.05;margin:10px 0 6px;color:#030712}
+  .pp-bar{height:4px;width:130px;background:linear-gradient(90deg,#1d4ed8,#7c3aed);border-radius:3px;margin:8px 0 22px}
+  .pp-sub{color:#374151;font-size:11.2pt;font-weight:500;margin-bottom:22px}
+  .pp-stats{display:flex;gap:34px;margin:4px 0 26px;flex-wrap:wrap}
+  .pp-stats div{display:flex;flex-direction:column}
+  .pp-stats b{font-family:PTermes,'Times New Roman',serif;font-size:31pt;line-height:1;color:#030712}
+  .pp-stats span{color:#4b5563;font-size:8.8pt;font-weight:500;margin-top:5px}
+  .pp-box{border:1.4px solid #0369a1;border-radius:12px;padding:12px 16px;margin:10px 0;break-inside:avoid}
+  .pp-box h3{margin:0 0 6px;font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:13pt;color:#0369a1}
+  .pp-box ul{margin:0;padding-left:18px}.pp-box li{margin:4px 0}
+  .pp-sec{break-before:page;display:flex;align-items:flex-end;gap:14px;margin:0 0 14px;padding-bottom:12px;border-bottom:1.4px solid #cbd2dc}
+  .pp-sec .n{font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:30pt;color:var(--sc);line-height:1}
+  .pp-sec h2{margin:0;font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:21pt;color:#030712;line-height:1.1}
+  .pp-sec p{margin:3px 0 0;color:#374151;font-size:9.2pt;font-weight:500}
+  .pp-part{margin:16px 0 2px;font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:13.5pt;color:var(--sc);break-after:avoid}
+  .pp-q{padding:13px 0 15px;border-bottom:1px solid #e1e5ec;break-inside:avoid}
+  .pp-qh{display:flex;align-items:baseline;gap:10px;margin-bottom:7px}
+  .pp-qn{font-family:PTermes,'Times New Roman',serif;font-weight:700;font-size:14pt;color:#030712}
+  .pp-kind{margin-left:auto;font-size:7.8pt;letter-spacing:.8px;text-transform:uppercase;font-weight:600;color:#4b5563}
+  .pp-img{display:block;height:auto;max-width:100%;filter:contrast(1.4)}
+  .pp-num{margin-top:10px;font-size:9.4pt;font-weight:500;color:#374151}
+  .pp-num span{display:inline-block;width:130px;border-bottom:1.3px solid #6b7280;margin-left:8px}
+  .pp-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 4px}
+  .pp-cell{border:1.2px solid #c3cad6;border-radius:9px;padding:6px 9px;display:flex;justify-content:space-between;font-size:9.6pt;font-weight:500;break-inside:avoid}
+  .pp-cell b{font-family:PTermes,'Times New Roman',serif}
+  .pp-sh{margin:14px 0 2px;font-weight:700;font-size:10pt;color:var(--sc)}
+  .pp-score{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;break-inside:avoid}
+  .pp-score div{border:1.2px solid #c3cad6;border-radius:10px;padding:8px 10px;background:#f6f7fa;font-size:8.8pt;font-weight:500;color:#374151;min-height:56px}
+}`;
+const PP_COL = { p: '#0f766e', c: '#b45309', m: '#1d4ed8' };
+
+function paperParts(m) { // subject -> { s, mcq:[{n,q}], num:[{n,q}] } in paper order
+  const out = [];
+  m.qids.forEach((id, i) => { const q = QIX[id]; if (!q) return; let g = out.find(x => x.s === q.s); if (!g) { g = { s: q.s, mcq: [], num: [] }; out.push(g); } (q.t === 'mcq' ? g.mcq : g.num).push({ n: i + 1, q }); });
+  return out;
+}
+const ppRange = a => a.length ? (a.length === 1 ? `Q${a[0].n}` : `Q${a[0].n}–Q${a[a.length - 1].n}`) : '';
+
+function paperHTML(m, urls) {
+  const parts = paperParts(m), N = m.qids.length;
+  const mk = t => `+4 / ${(t === 'mcq' ? m.negM : m.negN) ? '−1' : '0'}`;
+  const marking = m.negM && m.negN ? '+4 / −1' : !m.negM && !m.negN ? '+4 / 0' : '+4 / −1*';
+  const subs = parts.map(g => SUBJ[g.s].name);
+  const when = new Date(m.made || Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const imgOf = (q, i) => `<img class="pp-img" src="${urls[i]}" alt="" style="width:${Math.round(q.w * (q.s === 'p' ? .64 : .62))}px">`;
+  const qBlock = ({ n, q }) => `<div class="pp-q"><div class="pp-qh"><span class="pp-qn">Q${n}</span><span class="pp-kind">${q.t === 'mcq' ? 'MCQ' : 'Numerical'} · ${mk(q.t)}</span></div>${imgOf(q, n - 1)}${q.t === 'mcq' ? '' : '<div class="pp-num">Answer: <span></span></div>'}</div>`;
+  const cover = `<section class="pp-cover"><div class="pp-kick">JEE Main · ${esc(subs.join(' · '))} · Mock test</div>
+    <div class="pp-h1">${esc(m.title || 'Mock test')}</div><div class="pp-bar"></div>
+    <div class="pp-sub">${N} questions · ${esc(subs.join(', '))} · prepared ${esc(when)}</div>
+    <div class="pp-stats"><div><b>${m.dur}</b><span>minutes</span></div><div><b>${N}</b><span>questions</span></div><div><b>${4 * N}</b><span>maximum marks</span></div><div><b>${marking}</b><span>marking</span></div></div>
+    <div class="pp-box"><h3>Instructions</h3><ul>
+      ${parts.map(g => `<li><b>${SUBJ[g.s].name}</b> — ${[g.mcq.length ? `Section A ${ppRange(g.mcq)}: multiple choice, one correct option` : '', g.num.length ? `Section B ${ppRange(g.num)}: numerical value, answer as an integer (round off to the nearest integer)` : ''].filter(Boolean).join('; ')}.</li>`).join('')}
+      <li>Marking: <b>+4</b> for a correct answer${m.negM ? ', <b>−1</b> for a wrong MCQ' : ''}${m.negN ? ', <b>−1</b> for a wrong numerical' : ''}; 0 if left blank.</li>
+      <li>Total time <b>${m.dur} minutes</b>.${parts.some(g => g.s === 'p') ? ' Physics options are numbered (1)–(4).' : ''}</li>
+      <li>Mark your answers on the response sheet attached at the end of the paper.</li></ul></div></section>`;
+  const secs = parts.map((g, k) => `<div class="pp-sec" style="--sc:${PP_COL[g.s]}"><span class="n">${SUBJ[g.s].name[0]}</span><div><h2>${SUBJ[g.s].name}</h2><p>${[g.mcq.length ? `Section A · ${ppRange(g.mcq)} · MCQ` : '', g.num.length ? `Section B · ${ppRange(g.num)} · Numerical` : ''].filter(Boolean).join(' &nbsp;|&nbsp; ')}</p></div></div>
+    <div style="--sc:${PP_COL[g.s]}">${g.mcq.length && g.num.length ? '<div class="pp-part">Section A · Multiple choice</div>' : ''}${g.mcq.map(qBlock).join('')}
+    ${g.num.length ? `${g.mcq.length ? '<div class="pp-part">Section B · Numerical value</div>' : ''}${g.num.map(qBlock).join('')}` : ''}</div>`).join('');
+  const sheet = `<div class="pp-sec" style="--sc:#0369a1"><span class="n">✎</span><div><h2>Response sheet</h2><p>Write the option for each MCQ and the integer value for each numerical</p></div></div>
+    ${parts.map(g => `<div style="--sc:${PP_COL[g.s]}">${parts.length > 1 ? `<div class="pp-sh">${SUBJ[g.s].name}</div>` : ''}<div class="pp-grid">${g.mcq.concat(g.num).map(({ n, q }) => `<div class="pp-cell"><b>Q${n}</b><span>${q.t === 'mcq' ? '(&nbsp;&nbsp;&nbsp;)' : '______'}</span></div>`).join('')}</div></div>`).join('')}
+    <div class="pp-score"><div>Correct (×4)</div><div>Wrong (×−1)</div><div>Unattempted</div><div>Score / ${4 * N}</div></div>`;
+  return cover + secs + sheet;
+}
+
+let PP_BUSY = false;
+async function mockPDF(m) {
+  if (!m || PP_BUSY) return; PP_BUSY = true;
+  toast2('Preparing your paper…');
+  try {
+    $('#printroot')?.remove(); $('#printcss')?.remove();
+    const qs = m.qids.map(id => QIX[id]);
+    const urls = await Promise.all(qs.map(async q => { try { const b = await pkBlob(q.img); if (b) return URL.createObjectURL(b); } catch (e) {} return q.img; }));
+    const foot = `${(m.title || 'Mock test').replace(/["\\\n]/g, '')} · Mock paper`;
+    const st = document.createElement('style'); st.id = 'printcss'; st.textContent = PP_CSS.replace('__FOOT__', `"${foot}"`);
+    const root = document.createElement('div'); root.id = 'printroot'; root.innerHTML = paperHTML(m, urls);
+    document.head.append(st); document.body.append(root);
+    await Promise.all([...root.querySelectorAll('img')].map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {})));
+    try { await Promise.all(['400 12px PPoppins', '500 12px PPoppins', '700 12px PPoppins', '400 12px PTermes', '700 12px PTermes'].map(f => document.fonts.load(f))); } catch (e) {}
+    const t0 = document.title; document.title = (m.title || 'Mock test').replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' – paper';
+    const done = () => { window.removeEventListener('afterprint', done); document.title = t0; document.body.classList.remove('printing'); root.remove(); st.remove(); urls.forEach(u => String(u).startsWith('blob:') && URL.revokeObjectURL(u)); PP_BUSY = false; };
+    window.addEventListener('afterprint', done);
+    document.body.classList.add('printing');
+    setTimeout(() => { try { window.print(); } catch (e) { done(); toast2('Printing is not available here'); } }, 80);
+    setTimeout(() => { PP_BUSY = false; }, 4000);
+  } catch (e) { PP_BUSY = false; toast2('Could not prepare the PDF'); }
+}
+A.mockPDF = mockPDF;
+
+/* generate → paper-ready sheet (download the PDF, then start the same paper) */
+ACT.startmock = () => {
+  const qs = buildQuestions(A.mb); if (!qs.length) { toast2('No questions match'); return; }
+  const mb = A.mb; A.pend = { id: 'm' + uid(), title: mb.title || 'Custom mock', qids: qs.map(q => q.id), dur: mb.min, negM: mb.negM, negN: mb.negN, made: Date.now() };
+  paperSheet();
+};
+function paperSheet() {
+  const p = A.pend; const parts = paperParts(p);
+  sheet(`<h3>Your paper is ready</h3><div class="small muted" style="margin-bottom:12px">${esc(p.title)} · ${p.qids.length} questions · ${p.dur} min · ${parts.map(g => `${SUBJ[g.s].short} ${g.mcq.length + g.num.length}`).join(' · ')}</div>
+    <button class="btn block" data-a="pendpdf" style="margin-bottom:10px">${IC.dl}Download PDF — paper + response sheet</button>
+    <div class="grid g2"><button class="btn ghost" data-a="pendnew">${IC.reset}New set</button><button class="btn pri" data-a="pendgo">${IC.flag}Start test</button></div>
+    <div class="tiny dim" style="margin-top:10px">The PDF has exactly the questions you'll get in the CBT. In the print window choose “Save as PDF”.</div>`);
+}
+ACT.pendpdf = () => { if (A.pend) mockPDF(A.pend); };
+ACT.pendnew = () => { closeSheet(); setTimeout(() => ACT.startmock(), 180); };
+ACT.pendgo = () => {
+  const p = A.pend; if (!p) return; closeSheet(); A.pend = null;
+  ST.mocks[p.id] = { id: p.id, title: p.title, qids: p.qids, dur: p.dur, negM: p.negM, negN: p.negN, made: p.made, start: 0, ans: {}, mark: {}, vis: {}, time: {}, cur: 0, done: false };
+  ST.cur = p.id; save(true); lightsOut(() => { ST.mocks[p.id].start = Date.now(); save(true); A.nav('#/cbt'); });
+};
+ACT.mockpdf = el => { const m = ST.mocks[el.dataset.id]; if (m) mockPDF(m); };
+
+/* ---------- Offline downloads: study notes + question packs (practice, CBT mocks, paper PDFs) ---------- */
+const OFF = { man: null, busy: {}, ls: (() => { try { return JSON.parse(localStorage.getItem('amg-off') || '{}'); } catch (e) { return {}; } })() };
+OFF.save = () => { try { localStorage.setItem('amg-off', JSON.stringify(OFF.ls)); } catch (e) {} };
+OFF.G = {
+  st: { n: 'Study notes', d: 'All chemistry chapters, figures and cheat-sheet PDFs', col: 'var(--chem)' },
+  p: { n: 'Physics questions', d: 'Practice sets, CBT mocks and paper PDFs', col: SUBJ.p.col },
+  c: { n: 'Chemistry questions', d: 'Practice sets, CBT mocks and paper PDFs', col: SUBJ.c.col },
+  m: { n: 'Maths questions', d: 'Practice sets, CBT mocks and paper PDFs', col: SUBJ.m.col },
+};
+OFF.manifest = async () => {
+  if (OFF.man) return OFF.man;
+  try { const r = await fetch('bank/offline.json', { cache: 'no-cache' }); if (r.ok) OFF.man = await r.json(); } catch (e) {}
+  if (!OFF.man) try { const r = await caches.match('bank/offline.json'); if (r) OFF.man = await r.json(); } catch (e) {}
+  return OFF.man;
+};
+const offCache = u => /\.bin$/.test(u) ? 'amg-pack-v2' : /^q\//.test(u) ? 'amg-q-v1' : 'amg-study-v1';
+const offMB = b => b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+OFF.parts = g => g === 'pcm' ? ['p', 'c', 'm'] : g === 'all' ? ['st', 'p', 'c', 'm'] : [g];
+/* how much of a group is already on this device */
+OFF.state = async g => {
+  const m = await OFF.manifest(); if (!m || !('caches' in window)) return null;
+  let have = 0, tot = 0, hb = 0, tb = 0;
+  for (const k of OFF.parts(g)) {
+    const G = m.g[k]; if (!G) continue; const cs = {};
+    for (const [u, b] of G.f) { const cn = offCache(u); const c = cs[cn] || (cs[cn] = await caches.open(cn)); tot++; tb += b; if (await c.match(u)) { have++; hb += b; } }
+  }
+  return { have, tot, hb, tb };
+};
+OFF.label = (g, s) => {
+  if (OFF.busy[g]) return OFF.busy[g];
+  if (!s) return 'Downloads need a supported browser';
+  if (s.have >= s.tot) return `Ready offline ✓ · ${offMB(s.tb)} on this device`;
+  const was = OFF.parts(g).some(k => OFF.ls[k]);
+  if (s.have && was) return `Updated content available · ${offMB(s.tb - s.hb)} to download`;
+  if (s.have) return `${offMB(s.hb)} of ${offMB(s.tb)} saved · finish the download`;
+  return `Not downloaded · ${offMB(s.tb)}`;
+};
+/* every element showing a group: [data-offg] with .offt (text), .bar i (progress) and an optional button */
+OFF.paintOne = (g, s, frac) => {
+  $$(`[data-offg="${g}"]`).forEach(el => {
+    const t = el.querySelector('.offt'); if (t) t.textContent = OFF.label(g, s);
+    const i = el.querySelector('.bar i'); if (i) i.style.width = Math.round(100 * (frac != null ? frac : s && s.tot ? s.have / s.tot : 0)) + '%';
+    const b = el.querySelector('button[data-a="offdl"]'); if (b) { const done = s && s.have >= s.tot && !OFF.busy[g]; b.disabled = !!OFF.busy[g]; const l = b.dataset.l ? ' ' + b.dataset.l : ''; b.innerHTML = done ? `${IC.check}${l ? 'All saved' : 'Saved'}` : `${IC.dl}${s && s.have ? 'Update' : 'Download'}${l}`; b.classList.toggle('pri', !done && !OFF.busy[g]); }
+    el.classList.toggle('offok', !!(s && s.have >= s.tot));
+  });
+};
+OFF.paint = async () => {
+  const gs = [...new Set($$('[data-offg]').map(e => e.dataset.offg))];
+  for (const g of gs) { if (OFF.busy[g]) continue; OFF.paintOne(g, await OFF.state(g)); }
+  const st = $('#offstore'); if (st && navigator.storage && navigator.storage.estimate) { try { const e = await navigator.storage.estimate(); const p = navigator.storage.persisted ? await navigator.storage.persisted() : false; st.textContent = `This app is using ${offMB(e.usage || 0)} on this device${p ? ' · protected from automatic clean-up' : ''}.`; } catch (err) {} }
+};
+let offT = 0; const offSoon = () => { clearTimeout(offT); offT = setTimeout(OFF.paint, 40); };
+/* a download row: full (settings) or slim (study / practice / mock pages) */
+OFF.row = (g, slim) => {
+  offSoon();
+  const G = OFF.G[g] || { n: g === 'pcm' ? 'Mock papers offline' : 'Everything', d: g === 'pcm' ? 'Physics, Chemistry and Maths question packs — mocks and their paper PDFs open without internet' : 'Study notes and all three question banks', col: 'var(--acc)' };
+  if (slim) return `<div class="gl flat offrow slim" data-offg="${g}"><span class="offic">${IC.dl}</span><div style="flex:1;min-width:0"><b>${esc(slim === true ? G.n : slim)}</b><div class="small muted offt">Checking…</div><div style="margin-top:6px">${bar(0, G.col)}</div></div><button class="btn sm" data-a="offdl" data-g="${g}">${IC.dl}Download</button></div>`;
+  return `<div class="offrow" data-offg="${g}"><span class="dot" style="color:${G.col};width:10px;height:10px"></span><div style="flex:1;min-width:0"><b>${esc(G.n)}</b><div class="tiny dim">${esc(G.d)}</div><div class="small muted offt" style="margin-top:2px">Checking…</div><div style="margin-top:8px">${bar(0, G.col)}</div></div><button class="btn sm" data-a="offdl" data-g="${g}">${IC.dl}Download</button></div>`;
+};
+OFF.run = async (g, onp) => {
+  const m = await OFF.manifest(); if (!m) throw new Error('Download list not reachable — connect to the internet once and try again.');
+  const list = []; OFF.parts(g).forEach(k => (m.g[k] ? m.g[k].f : []).forEach(([u, b]) => list.push([u, b, k])));
+  const tb = list.reduce((a, x) => a + x[1], 0); let db = 0, fail = 0; const cs = {};
+  const q = list.slice();
+  const work = async () => { while (q.length) { const [u, b] = q.shift(); try { const cn = offCache(u); const c = cs[cn] || (cs[cn] = await caches.open(cn)); if (!(await c.match(u))) { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) await c.put(u, r); else fail++; } } catch (e) { fail++; } db += b; onp(db / (tb || 1), db, tb); } };
+  await Promise.all([...Array(4)].map(work));
+  if (!fail) OFF.parts(g).forEach(k => { OFF.ls[k] = Date.now(); }); OFF.save();
+  return { fail, tot: list.length, tb };
+};
+ACT.offdl = async el => {
+  const g = el.dataset.g; if (OFF.busy[g]) return;
+  if (!('caches' in window)) { toast2('This browser cannot store files for offline use'); return; }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  const sub = OFF.parts(g).length > 1 ? OFF.parts(g) : [];
+  OFF.busy[g] = 'Starting…'; OFF.paintOne(g, null, 0);
+  let res;
+  try {
+    res = await OFF.run(g, (f, db, tb) => { OFF.busy[g] = `Downloading… ${offMB(db)} of ${offMB(tb)}`; OFF.paintOne(g, null, f); });
+  } catch (e) { delete OFF.busy[g]; OFF.paint(); A.done('Download not started', [e.message], false); return; }
+  delete OFF.busy[g]; await OFF.paint(); sub.forEach(k => OFF.state(k).then(s => OFF.paintOne(k, s)));
+  const name = OFF.G[g] ? OFF.G[g].n : g === 'pcm' ? 'All three question banks' : 'Study notes and all question banks';
+  if (res.fail) A.done('Download not complete', [`${res.fail} of ${res.tot} files failed — tap Download again on Wi-Fi. Finished files are kept.`], false);
+  else { A.buzz(30); A.done('Ready offline ✓', [`${name} now open without internet (${offMB(res.tb)}).`, g === 'st' ? 'Study chapters, figures and cheat-sheet PDFs work in airplane mode.' : g === 'all' ? 'Study chapters, practice sets, CBT mocks and paper PDFs all work in airplane mode.' : 'Practice sets, CBT mocks and paper PDFs work in airplane mode.'], true); }
+};
+A.offRow = OFF.row;
 
 /* ===== Lists (revision / mistakes / saved / all), statistics, calendar, settings ===== */
 function revInfo(id) {
@@ -3847,8 +4072,10 @@ VIEWS.settings = {
         <div class="small muted" style="margin:14px 0 8px">Start buttons</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['fill', 'Soft solid'], ['line', 'Soft outline'], ['chip', 'In a circle']].map(([k, n]) => `<button class="chip ${(s.play || 'fill') === k ? 'on' : ''}" data-a="setlook" data-k="play" data-v="${k}">${IC.play}${n}</button>`).join('')}</div>
         <div class="small muted" style="margin:14px 0 8px">Drop-downs</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['pill', 'Glow button'], ['card', 'Glow card'], ['line', 'Minimal glow']].map(([k, n]) => `<button class="chip ${(s.drop || 'pill') === k ? 'on' : ''}" data-a="setlook" data-k="drop" data-v="${k}">${n}</button>`).join('')}</div>
         <div class="small muted" style="margin:14px 0 8px">Icons</div><div class="row" style="gap:8px;flex-wrap:wrap">${[['line', 'Soft line'], ['duo', 'Soft duotone']].map(([k, n]) => `<button class="chip ${(s.icons || 'line') === k ? 'on' : ''}" data-a="setlook" data-k="icons" data-v="${k}">${IC.clock}${n}</button>`).join('')}</div></div>
-      <div class="sec">Offline question packs</div>
-      <div class="gl">${SUBS.map(x => `<div class="dl" style="margin:6px 0 14px"><span class="dot" style="color:${SUBJ[x].col};width:10px;height:10px"></span><div style="flex:1"><b>${SUBJ[x].name}</b><div class="small muted" id="dlt-${x}">Questions open offline once downloaded</div><div style="margin-top:8px" id="dlb-${x}">${bar(0, SUBJ[x].col)}</div></div><button class="btn sm" data-a="dl" data-s="${x}">${IC.dl}Download</button></div>`).join('')}<div class="tiny dim">Each subject is about 30 MB. Questions you open are also saved automatically.</div></div>
+      <div class="sec">Offline downloads</div>
+      <div class="gl offset">${['st', 'p', 'c', 'm'].map(g => A.offRow(g)).join('')}
+        <div class="row" style="margin-top:4px" data-offg="all"><button class="btn pri" data-a="offdl" data-g="all" data-l="everything">${IC.dl}Download everything</button><div style="flex:1;min-width:180px"><div class="small muted offt"></div><div class="tiny dim" id="offstore"></div></div></div>
+        <div class="tiny dim" style="margin-top:10px">Downloads stay on this device across app updates — when new content is published, a row shows “Updated content available” and only the changed files are fetched. Chapters and questions you open are also saved automatically.</div></div>
       <div class="sec">Backup</div>
       <div class="gl"><div class="small muted" style="margin-bottom:12px">Progress is stored only on this device (${kb} KB). Export a backup before changing phones or clearing the browser.</div>
         <div class="row"><button class="btn" data-a="backup">${IC.dl}Export backup</button><label class="btn">${IC.up}Import backup<input type="file" data-ch="restore" hidden></label><button class="btn danger" data-a="resetprog">Reset practice data</button></div></div>
@@ -4126,7 +4353,7 @@ function studyHome() {
     return `${appbar('Study', 'Chemistry · from your master files')}<div class="page">
       <div class="gl hero" style="margin-top:14px"><div class="kicker">Chemistry study room</div><h2>Learn it. Test it. Own it.</h2><p class="small muted" style="max-width:560px">Every chapter rebuilt from your Physical, Inorganic and Organic master files: interactive theory, reagent maps, flashcards with spaced repetition, revision cards, drills and the PYQs of each pattern — all in one place.</p><span class="stripe"></span></div>
       <div class="hscroll" style="margin-top:12px">${['phy', 'inorg', 'org'].map(br => `<button class="chip" data-a="sbrjump" data-br="${br}">${BRN[br]}</button>`).join('')}</div>
-      ${last}${groups}
+      ${last}<div style="margin-top:12px">${A.offRow('st', 'Read every chapter offline')}</div>${groups}
       <div class="gl flat small muted" style="margin-top:12px"><b>Biomolecules</b> and <b>Salt Analysis</b> are not in your master files, so they have no study chapter yet — practise their PYQs in the PYQ section.</div></div>`;
   });
 }

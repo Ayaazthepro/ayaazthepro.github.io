@@ -1,6 +1,6 @@
 // JEE TRACKER service worker (GitHub build) — shell precached; question images are served out of chapter packs.
-const SHELL='amg-shell-fcbe044066', PKC='amg-pack-v2';
-const ASSETS=["./", "./index.html", "./manifest.webmanifest", "./bank/p.json", "./bank/c.json", "./bank/m.json", "./fonts/display-black-italic.woff", "./fonts/display-bold.woff", "./fonts/inter-Bold.woff", "./fonts/inter-Regular.woff", "./fonts/inter-SemiBold.woff", "./fonts/termes-bold.woff", "./icons/apple-touch-icon.png", "./icons/favicon-64.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/logo-96.png", "./icons/maskable-512.png", "./bank/p.pk.json", "./bank/c.pk.json", "./bank/m.pk.json", "./bank/st.pk.json"];
+const SHELL='amg-shell-e48ee3b09b', PKC='amg-pack-v2';
+const ASSETS=["./", "./index.html", "./manifest.webmanifest", "./bank/p.json", "./bank/c.json", "./bank/m.json", "./bank/offline.json", "./fonts/display-black-italic.woff", "./fonts/display-bold.woff", "./fonts/inter-Bold.woff", "./fonts/inter-Regular.woff", "./fonts/inter-SemiBold.woff", "./fonts/pdf-poppins-400.woff", "./fonts/pdf-poppins-500.woff", "./fonts/pdf-poppins-700.woff", "./fonts/pdf-termes-400.woff", "./fonts/pdf-termes-700.woff", "./fonts/termes-bold.woff", "./icons/apple-touch-icon.png", "./icons/favicon-64.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/logo-96.png", "./icons/maskable-512.png", "./bank/p.pk.json", "./bank/c.pk.json", "./bank/m.pk.json", "./bank/st.pk.json"];
 const MIME={webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml'};
 const IDX={}, BUF=new Map();
 const idx=s=>IDX[s]||(IDX[s]=caches.match('./bank/'+s+'.pk.json').then(r=>r||fetch('./bank/'+s+'.pk.json')).then(r=>r.json()).catch(e=>{delete IDX[s];throw e;}));
@@ -37,6 +37,7 @@ self.addEventListener('fetch',e=>{
   const r=e.request; if(r.method!=='GET') return; const u=new URL(r.url); if(u.origin!==location.origin) return;
   if(r.mode==='navigate'){ e.respondWith(fetch(new Request(r.url,{cache:'no-cache',credentials:'same-origin'})).then(x=>{ if(!x.ok) return caches.match('./index.html').then(h=>h||x); const c=x.clone(); caches.open(SHELL).then(k=>k.put('./index.html',c)); return x;}).catch(()=>caches.match('./index.html'))); return; }
   if(/\/study\/pk\/[^/]+\.bin$/.test(u.pathname)||/\/q\/[pcm]\/[^/]+\.bin$/.test(u.pathname)){ e.respondWith(caches.open(PKC).then(c=>c.match(r).then(hit=>hit||fetch(r).then(x=>{ if(x.ok) c.put(r,x.clone()); return x; })))); return; }
+  if(/\/study\/c\/[^/]+\.json$/.test(u.pathname)){ e.respondWith((async()=>{ const sc=await caches.open('amg-study-v1'); const hit=await sc.match(r,{ignoreSearch:true}); const net=fetch(r,{cache:'no-cache'}).then(x=>{ if(x.ok) sc.put(r,x.clone()); return x; }); if(hit){ e.waitUntil(net.catch(()=>{})); return hit; } return net.catch(()=>caches.match(r).then(h=>h||new Response('',{status:504}))); })()); return; }
   if(/\/q\/[pcm]\//.test(u.pathname)){ e.respondWith(img(u).catch(()=>new Response('',{status:504}))); return; }
   if(/\/study\/(fig|pm)\//.test(u.pathname)){ e.respondWith(stimg(u).catch(()=>new Response('',{status:504}))); return; }
   e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(x=>{ if(x.ok){const c=x.clone(); caches.open(SHELL).then(k=>k.put(r,c));} return x; })));
