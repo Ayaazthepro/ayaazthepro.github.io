@@ -5102,6 +5102,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') xpClose(); }
 window.addEventListener('hashchange', () => xpClose(true));
 (() => { let t = 0; const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { if (/^#\/study/.test(location.hash)) xpAttach(document); }, 120); }); const start = () => { const app = document.getElementById('app') || document.body; mo.observe(app, { childList: true, subtree: true }); }; if (document.readyState !== 'loading') start(); else document.addEventListener('DOMContentLoaded', start); })();
 
+/* a study picture that fails once (e.g. while the offline index refreshes after an update) gets one quiet retry */
+document.addEventListener('error', e => {
+  const im = e.target; if (!(im instanceof HTMLImageElement) || !/study\/(pm|fig)\//.test(im.src) || im.dataset.rt) return;
+  im.dataset.rt = '1'; setTimeout(() => { im.src = im.src.split('?')[0] + '?r=' + Date.now(); }, 1200);
+}, true);
+
 /* ---------- Physics simulations ---------- */
 const G0 = 9.8;
 /* ===== Mechanics ===== */
