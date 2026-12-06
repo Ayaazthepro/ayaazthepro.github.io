@@ -977,6 +977,20 @@ td .smath { margin: 1px; }
 .qtop { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); color: inherit; text-decoration: none; }
 .qtop > svg { width: 18px; height: 18px; flex: none; color: #fcd34d; } .qtop span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .qtop small { font-size: 11px; color: var(--muted); } .qtop b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sfig.fitn .sfig-in { overflow: visible; } .sfig.fitn .sfig-in img { max-width: 100% !important; height: auto; }
+.sfig.fitn .sfig-hint, .sfig.fitn [data-a="sfit"] { display: none; }
+
+/* display-maths blocks cut whole from the master file */
+.sdisp { margin: 6px 0 8px; padding: 6px 4px; overflow: hidden; }
+.sdisp img { display: block; max-width: 100%; height: auto; }
+#xpand .sdisp img { max-width: 100%; }
+.tcimg { display: block; max-width: 100%; height: auto; margin: 2px 0; }
+
+@media (max-width: 720px) {
+  .stbl.wide td:has(.tcimg), .stbl.mid td:has(.tcimg) { grid-template-columns: 1fr; gap: 4px; }
+  .stbl td .tcimg { max-width: 100%; }
+}
 </style>
 <style>#planner{
   --bg: #f3f5fa; --surface: #ffffff; --surface2: #eef1f8; --ink: #0b1220; --muted: #3f4a5e; --line: #d5dbe8;
@@ -4365,24 +4379,26 @@ function srsDue(d) { const s = sst().srs, t = today(); let due = 0, nw = 0, lear
 /* ---------- block renderers ---------- */
 function figHTML(d, id, mode) {
   const f = d.figs[id]; if (!f) return '';
+  const pmfit = !mode && dsj(d) !== 'c';   // physics / maths figures always fit the screen (never cut off)
   const w = Math.round(f.w * 1.6);
-  return `<figure class="sfig ${mode === 'fit' ? 'fit' : ''} ${f.dk ? 'dk' : ''}" data-w="${f.w}"><div class="sfig-in"><img src="${f.f}" alt="" loading="lazy" decoding="async" style="width:${w}px;aspect-ratio:${f.w}/${f.h}"></div>
+  return `<figure class="sfig ${mode === 'fit' ? 'fit' : ''} ${pmfit ? 'fitn' : ''} ${f.dk ? 'dk' : ''}" data-w="${f.w}"><div class="sfig-in"><img src="${f.f}" alt="" loading="lazy" decoding="async" style="width:${w}px;aspect-ratio:${f.w}/${f.h}"></div>
     <div class="sfig-bar"><span class="sfig-hint">⇆ swipe for more</span><button class="sfb" data-a="sfit">${mode === 'fit' ? 'Magnify' : 'Fit to screen'}</button><button class="sfb" data-a="szoom" data-src="${f.f}" data-w="${f.w}" ${f.dk ? 'data-dk="1"' : ''}>${IC.zoom}Zoom</button></div></figure>`;
 }
-function figOvf(root) { $$('.sfig', root).forEach(fg => { const i = $('.sfig-in', fg); fg.classList.toggle('ovf', !fg.classList.contains('fit') && i.scrollWidth > i.clientWidth + 6); }); }
+function figOvf(root) { $$('.sfig', root).forEach(fg => { const i = $('.sfig-in', fg); fg.classList.toggle('ovf', !fg.classList.contains('fit') && !fg.classList.contains('fitn') && i.scrollWidth > i.clientWidth + 6); }); }
 document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.target.closest('.sfig')) figOvf(e.target.closest('.sfig').parentNode); }, true);
 window.addEventListener('resize', () => figOvf(document));
 const isMark = c => /^(✔|✘|✓|✗|△|—)/.test(stx(c));
 function tableHTML(rows, opt = {}) {
   if (!rows || !rows.length) return '';
   const bold = c => /^<b/.test(c || '');
-  const hdrLike = r => r.every((c, i) => { const t = stx(c); if (i === 0 && /^(#|No\.?|—)?$/.test(t)) return true; return t.length > 0 && t.length <= 28 && t.split(/\s+/).length <= 4 && /^[A-Z]/.test(t) && !/[→=>⁺₂₃]/.test(t); });
+  const hdrLike = r => r.every((c, i) => { const t = stx(c); if (i === 0 && /^(#|No\.?|—)?$/.test(t)) return true; return t.length > 0 && t.length <= 28 && t.split(/\s+/).length <= 4 && (/^[A-Z]/.test(t) || (t.length <= 4 && !/^[\d<>=−-]/.test(t))) && !/[→=>⁺₂₃]/.test(t); });
   const head = rows.length > 1 && ((rows[0].every(bold) && !rows[1].every(bold)) || (!rows[0].every(bold) && rows.length > 2 && hdrLike(rows[0]) && !hdrLike(rows[1]))) ? rows[0] : null;
   const body = head ? rows.slice(1) : rows; const n = Math.max(...rows.map(r => r.length));
   const marks = body.length > 2 && body.flatMap(r => r.slice(1)).filter(isMark).length >= 0.6 * body.flatMap(r => r.slice(1)).length;
   if (marks && head && !opt.plain) return matrixHTML(head, body, opt);
   const lab = i => head ? stx(head[i]) : '';
-  const cls = n >= 4 ? 'wide' : n === 3 ? 'mid' : 'narrow';
+  const hasImg = rows.some(r => r.some(c => /tcimg/.test(c || '')));
+  const cls = n >= 4 ? 'wide' : n === 3 || hasImg ? 'mid' : 'narrow';
   const quiz = body.length >= 3 && n >= 2 && !opt.noquiz;
   return `<div class="stbl ${cls}" data-q="0">${quiz ? `<div class="stbl-tools"><button class="chip sm" data-a="stquiz">${IC.eye}Self-test</button><span class="tiny dim">hides the answers — tap a cell to reveal</span></div>` : ''}
     <table>${head ? `<thead><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map((c, i) => `<td data-l="${esc(lab(i))}" ${i ? 'class="qa"' : ''}><div>${c || '—'}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -4403,6 +4419,7 @@ function itemHTML(d, x) {
   if (x.t === 'p') return `<p>${x.h}</p>`;
   if (x.t === 'sub') return `<div class="ssub">${x.h}</div>`;
   if (x.t === 'fig') return figHTML(d, x.id);
+  if (x.t === 'dimg') return `<div class="sdisp"><img src="${x.f}" alt="" loading="lazy" decoding="async" style="width:${Math.round(x.w * 1.55)}px;aspect-ratio:${x.w}/${x.ht}"></div>`;
   if (x.t === 'table') return tableHTML(x.rows);
   if (x.t === 'callout') return `<div class="scall ${x.k || ''}">${x.h}</div>`;
   return '';
@@ -4694,7 +4711,7 @@ function mxPaint() {
 function fastViewPM(d) {
   const all = d.sections.flatMap(s => s.blocks.map(b => [s, b])).filter(([s, b]) => b.t === 'card');
   const pick = ks => all.filter(([s, b]) => ks.includes(b.k));
-  const li = arr => arr.flatMap(([s, b]) => b.body.filter(x => x.t === 'li' || x.t === 'p').slice(0, 4).map(x => `<li>${x.h}</li>`));
+  const li = arr => arr.flatMap(([s, b]) => b.body.filter(x => x.t === 'li' || x.t === 'p' || x.t === 'dimg').slice(0, 4).map(x => x.t === 'dimg' ? `<li class="lid">${itemHTML(d, x)}</li>` : `<li>${x.h}</li>`));
   let n = 0; const H = t => `<div class="sec">${++n} · ${t}</div>`;
   const F = (d.fdrill || []).slice(0, 14), T = pick(['trap']).slice(0, 10), S = pick(['shortcut', 'apply']).slice(0, 10), M = pick(['must', 'outcome', 'special']).slice(0, 8);
   return `${appbar('Fast revision', '15 minutes · last-day run', `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`, `<button class="timer" data-a="fasttimer" id="fastt">${IC.clock}15:00</button>`)}<div class="page sfast">${sTabs(d, 'fast')}
@@ -4723,11 +4740,12 @@ function fastView(d) {
 }
 function sheetViewPM(d) {
   const mo = sst().mainOnly; const pl = h => (h || '').replace(/<[^>]+>/g, '').trim();
-  const top = b => b.body.filter(x => x.t === 'li' || x.t === 'p').slice(0, 3).map(x => `<div class="chl">${x.h}</div>`).join('');
+  const chl = x => x.t === 'dimg' ? itemHTML(d, x) : `<div class="chl">${x.h}</div>`;
+  const top = b => b.body.filter(x => x.t === 'li' || x.t === 'p' || x.t === 'dimg').slice(0, 3).map(chl).join('');
   const out = d.sections.filter(s => !(mo && s.adv)).map(s => {
     const cs = s.blocks.filter(b => b.t === 'card' && ['formula', 'must', 'shortcut', 'trap', 'special', 'outcome'].includes(b.k));
     if (!cs.length) return '';
-    const rows = cs.map(b => { const tb = b.body.find(x => x.t === 'table'); const tp = top(b); const rest = b.body.filter(x => x.t === 'li' || x.t === 'p').slice(3).map(x => `<div class="chl">${x.h}</div>`).join('') + b.body.filter(x => x.t === 'table' && (tp || x !== tb)).map(x => tableHTML(x.rows, { noquiz: true })).join(''); return `<div class="chrow k-${b.k}"><b>${b.title}</b>${tp}${tb && !tp ? tableHTML(tb.rows, { noquiz: true }) : ''}${rest ? `<div class="chmore">${rest}</div><div class="chm tiny dim">+ more · tap ⤢</div>` : ''}</div>`; });
+    const rows = cs.map(b => { const tb = b.body.find(x => x.t === 'table'); const tp = top(b); const rest = b.body.filter(x => x.t === 'li' || x.t === 'p' || x.t === 'dimg').slice(3).map(chl).join('') + b.body.filter(x => x.t === 'table' && (tp || x !== tb)).map(x => tableHTML(x.rows, { noquiz: true })).join(''); return `<div class="chrow k-${b.k}"><b>${b.title}</b>${tp}${tb && !tp ? tableHTML(tb.rows, { noquiz: true }) : ''}${rest ? `<div class="chmore">${rest}</div><div class="chm tiny dim">+ more · tap ⤢</div>` : ''}</div>`; });
     return `<div class="sec">${esc(s.num)}${s.num ? ' · ' : ''}${esc(s.plain)}</div><div class="cheat">${rows.join('')}</div>`;
   }).join('');
   return `${appbar('Cheat sheet', esc(d.title), `<a class="iconbtn" href="${SB(d.id)}" aria-label="Back">${IC.back}</a>`)}<div class="page">${sTabs(d, 'sheet')}
