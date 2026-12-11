@@ -156,3 +156,6 @@ table.sum td:first-child,table.sum th:first-child{text-align:left}
   .bar .gap{display:none}
 }
 @media (max-width:900px){ .tabs .tool:not(.paltoggle){display:none} .tabs .paltoggle{font-weight:700} .qhead{flex-wrap:wrap;gap:6px;padding:8px 12px} .qhead .marks{margin-left:0} }
+.sent{margin:14px 0 0;padding:10px 14px;border-radius:8px;font-size:14px}
+.sent.ok{background:#e3f4e6;color:#1b6b2e}
+.sent.no{background:#fff3e0;color:#8a4b00}

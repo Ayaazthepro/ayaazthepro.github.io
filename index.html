@@ -594,6 +594,25 @@ select option { background: #062224; color: #fff; }
 .offrow .bar i { transition: width .25s ease; }
 .offrow.slim.offok .bar { display: none; }
 
+/* ===== sign-in / profile gate ===== */
+body.gated #shell, body.gated #tabbar { display: none !important; }
+#gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+#gate .g-card { width: min(440px, 100%); text-align: center; padding: 30px 24px 24px; animation: gIn .5s var(--ease) both; }
+#gate .g-form { text-align: left; display: grid; gap: 12px; }
+@keyframes gIn { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+#gate .g-logo { border-radius: 18px; box-shadow: 0 0 34px -6px rgba(3, 191, 181, .7); }
+#gate .g-title { font-size: 32px; margin: 2px 0 4px; letter-spacing: .02em; }
+#gate .g-lead { margin: 18px 0 20px; color: var(--txt); line-height: 1.5; }
+#gate .g-google { width: 100%; height: 50px; background: #fff; color: #1f1f1f; border: 0; font-weight: 700; box-shadow: 0 10px 26px -12px rgba(255, 255, 255, .5); }
+#gate .g-google:disabled { opacity: .55; }
+#gate .g-f { display: grid; gap: 6px; font-size: 12.5px; font-weight: 650; color: #63d6cd; }
+#gate .g-f .inp { width: 100%; font-size: 15px; }
+#gate .g-theta { border: 1px solid rgba(77, 163, 255, .35); background: rgba(77, 163, 255, .06); border-radius: 14px; padding: 12px; display: grid; gap: 0; }
+#gate .g-theta .g-f { margin-top: 10px; }
+.g-err { color: var(--bad); min-height: 1em; margin: 0; }
+.g-ava { border-radius: 50%; flex: none; object-fit: cover; box-shadow: 0 0 0 2px rgba(3, 191, 181, .5); }
+.g-ini { width: 48px; height: 48px; display: grid; place-items: center; background: var(--teal2); color: #fff; font: 900 20px var(--race); }
+
 /* ===== Study section ===== */
 .stabs { margin-top: 10px; }
 .stabs .chip { text-decoration: none; height: 32px; font-size: 12.5px; }
@@ -3745,16 +3764,17 @@ function applyTheta(mb, name) {
 /* ---- Theta Academy CBT (separate NTA-style exam page at ./cbt/) ---- */
 const CBT_TESTS = [{ id: 'theta-fm1-demo', title: 'FM-1 · JEE Main 2026 (21 Jan, Shift 1)', sub: 'Full syllabus · 75 Q · 3 h · demo', pack: 'packs/fm1/pack.json' }];
 function cbtCard(st) {
-  let loc = []; try { loc = JSON.parse(localStorage.getItem('cbt.local') || '[]').map(t => ({ id: t.id, title: t.title, sub: t.sub || '', local: true })); } catch (e) { }
-  const teacher = (() => { try { return localStorage.getItem('cbt.teacher') === '1'; } catch (e) { return false; } })();
-  const rows = loc.concat(CBT_TESTS).map(t => {
+  const me = A.me ? A.me() : null; const teacher = !!(me && me.teacher);
+  let loc = []; if (teacher) try { loc = JSON.parse(localStorage.getItem('cbt.local') || '[]').map(t => ({ id: t.id, title: t.title + ' · test run', sub: t.sub || '', local: true })); } catch (e) { }
+  const row = (href, title, sub, tag, btn) => `<a class="row" href="${href}" style="color:inherit;text-decoration:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)"><div style="min-width:0"><b>${esc(title)}</b><div class="small muted">${esc(sub)}</div></div><span class="sp"></span>${tag}<span class="btn sm pri">${btn}</span></a>`;
+  const cloud = (A.cbtRows ? A.cbtRows() : []).map(r => row(r.href, r.title, r.sub, r.tag, r.btn)).join('');
+  const rest = loc.concat(CBT_TESTS).map(t => {
     let a = null; try { a = JSON.parse(localStorage.getItem('cbt.att.' + t.id) || 'null'); } catch (e) { }
-    const href = t.local ? `./cbt/?local=${encodeURIComponent(t.id)}` : `./cbt/?pack=${encodeURIComponent(t.pack)}`;
+    const href = t.local ? `./cbt/?local=${encodeURIComponent(t.id)}&preview=1` : `./cbt/?pack=${encodeURIComponent(t.pack)}`;
     const state = a && a.submitted ? (a.result ? `<span class="tag">${a.result.total}/300</span>` : '<span class="tag">Submitted</span>') : a && a.started ? '<span class="tag bad">IN PROGRESS</span>' : '';
-    const btn = a && a.submitted ? 'View analysis' : a && a.started ? 'Resume' : 'Start';
-    return `<a class="row" href="${href}" style="color:inherit;text-decoration:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)"><div style="min-width:0"><b>${esc(t.title)}</b><div class="small muted">${esc(t.sub)}</div></div><span class="sp"></span>${state}<span class="btn sm pri">${btn}</span></a>`;
+    return row(href, t.title, t.sub, state, a && a.submitted ? 'View analysis' : a && a.started ? 'Resume' : 'Start');
   }).join('');
-  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${rows}</div>`;
+  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT${me && me.batch ? ' · Batch ' + esc(me.batch) : ''}</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${cloud}${A.cbtHint ? A.cbtHint() : ''}${rest}</div>`;
 }
 VIEWS.mock = {
   nav: 'mock',
@@ -4296,6 +4316,7 @@ VIEWS.settings = {
     const s = ST.set; const kb = Math.round((localStorage.getItem(SKEY) || '').length / 1024);
     return `${appbar('Settings', 'Car setup')}
     <div class="page st">
+      ${A.acctCard ? A.acctCard() : ''}
       ${A.installCard()}
       <div class="sec">Driver</div>
       <div class="gl"><div class="grid md2">
@@ -4379,6 +4400,188 @@ ACT.restore = async el => {
 };
 ACT.resetprog = () => sheet(`<h3>Reset practice data?</h3><div class="small muted" style="margin-bottom:16px">This deletes every attempt, bookmark and mock on this device. Your planner stays. It cannot be undone — export a backup first if unsure.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn danger" data-a="doreset">Delete practice data</button></div>`);
 ACT.doreset = () => { ST.at = {}; ST.bm = {}; ST.mocks = {}; ST.cur = null; ST.cleared = {}; ST.last = null; save(true); closeSheet(); toast2('Practice data cleared'); go(); };
+
+/* ===== Account: Google sign-in for the whole app, student profile, Theta batch, coaching mocks from the cloud ===== */
+const FBV = '9cf07d2b';
+A.fb = () => A._fb || (A._fb = import('./fb/fb.js?v=' + FBV));
+const ME_K = 'fb.me', TESTS_K = 'fb.tests';
+A.me = () => { try { return JSON.parse(localStorage.getItem(ME_K) || 'null'); } catch (e) { return null; } };
+const setMe = m => { try { if (m) localStorage.setItem(ME_K, JSON.stringify(m)); else localStorage.removeItem(ME_K); } catch (e) { } };
+A.cloudTests = () => { try { return JSON.parse(localStorage.getItem(TESTS_K) || '[]'); } catch (e) { return []; } };
+const GLOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+const pad2 = n => String(n).padStart(2, '0');
+const localISO = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const hhmm = ms => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+/* coaching mocks show in Home "coming up" and the calendar */
+const _plannerTests = A.tests;
+A.tests = () => _plannerTests().concat(A.cloudTests().flatMap(t => t.mode === 'window'
+  ? [[t.title + ' opens', localISO(t.startAt), 'Theta CBT mock', t.maxMarks || '', `any time till ${new Date(t.closeAt).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} ${hhmm(t.closeAt)} · ${t.duration} min`],
+     [t.title + ' closes', localISO(t.closeAt), 'Theta CBT mock', t.maxMarks || '', `last chance — closes at ${hhmm(t.closeAt)}`]]
+  : [[t.title, localISO(t.startAt), 'Theta CBT mock', t.maxMarks || '', `${hhmm(t.startAt)} · ${t.duration} min · open it from Mock test`]]));
+/* the home greeting and settings use the profile name when no other name is set */
+const _pname = A.pname; A.pname = () => _pname() || (A.me() || {}).name || '';
+
+/* ---------- the sign-in / profile screen ---------- */
+function gateEl() { let g = $('#gate'); if (!g) { g = document.createElement('div'); g.id = 'gate'; document.body.appendChild(g); } document.body.classList.add('gated'); return g; }
+function closeGate() { $('#gate')?.remove(); document.body.classList.remove('gated'); }
+const brand = `<img src="icons/logo-96.png" alt="" width="64" height="64" class="g-logo"><div class="kicker" style="margin-top:14px">Theta Academy</div><h1 class="race g-title">JEE TRACKER</h1><div class="small muted">by Ayaaz · ft. Theta Academy</div>`;
+
+function signInScreen(msg = '') {
+  const g = gateEl(); const off = !navigator.onLine;
+  g.innerHTML = `<div class="g-card gl">${brand}
+    <p class="g-lead">Sign in to use the app. Your coaching mocks, results and test reports are linked to your Google account.</p>
+    <button class="btn g-google" id="g-in" ${off ? 'disabled' : ''}>${GLOGO}<span>Sign in with Google</span></button>
+    <p class="small ${msg ? 'g-err' : 'muted'}" id="g-msg">${msg || (off ? 'You are offline. Connect to the internet once to sign in; after that the app works offline.' : 'Your practice data and planner stay on this device.')}</p></div>`;
+  const b = $('#g-in');
+  b.onclick = async () => {
+    b.disabled = true; $('#g-msg').className = 'small muted'; $('#g-msg').textContent = 'Opening Google sign-in…';
+    try { const fb = await A.fb(); const u = await fb.signIn(); if (u) await afterSignIn(u); }
+    catch (e) { signInScreen(e.code === 'auth/popup-closed-by-user' ? 'Sign-in was closed before it finished. Try again.' : e.code === 'auth/network-request-failed' ? 'No internet connection. Connect and try again.' : 'Could not sign in: ' + (e.message || e)); }
+  };
+  if (!off) window.addEventListener('online', () => { if ($('#g-in') && $('#g-in').disabled && !$('#g-msg').textContent.startsWith('Opening')) signInScreen(); }, { once: true });
+}
+async function afterSignIn(u) {
+  const fb = await A.fb();
+  const g = gateEl(); g.innerHTML = `<div class="g-card gl">${brand}<div class="spin" style="margin:26px auto 6px;display:block"></div><p class="small muted">Signed in as ${esc(u.email)}</p></div>`;
+  let p = null; try { p = await fb.getProfile(u.uid); } catch (e) { }
+  if (p) { setMe(meOf(u, p, fb)); closeGate(); go(); refresh(); }
+  else profileScreen(u);
+}
+const meOf = (u, p, fb) => ({ uid: u.uid, email: u.email, photo: u.photo || p.photo || '', name: p.name || u.name, phone: p.phone || '', school: p.school || '', roll: p.roll || '', batch: p.blocked ? null : (p.batch || null), code: p.code || null, blocked: !!p.blocked, teacher: fb.isTeacher(u), ok: true });
+
+function profileScreen(u, edit = false) {
+  const me = A.me() || {};
+  const v = edit ? me : { name: u.name || '' };
+  const g = gateEl();
+  g.innerHTML = `<div class="g-card gl g-form">
+    <div class="row" style="gap:12px;align-items:center">${u.photo ? `<img src="${esc(u.photo)}" alt="" width="44" height="44" class="g-ava" referrerpolicy="no-referrer">` : ''}<div style="min-width:0"><div class="kicker">${edit ? 'Your profile' : 'One-time setup'}</div><b style="font-size:18px">${edit ? 'Edit profile' : 'Welcome! Tell us about you'}</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div></div></div>
+    <label class="g-f">Full name<input class="inp" id="p-name" value="${esc(v.name || '')}" maxlength="80" autocomplete="name"></label>
+    <label class="g-f">Phone number<input class="inp" id="p-phone" value="${esc(v.phone || '')}" inputmode="tel" maxlength="14" placeholder="10-digit mobile" autocomplete="tel"></label>
+    <label class="g-f">School<input class="inp" id="p-school" value="${esc(v.school || '')}" maxlength="120" placeholder="e.g. NHGWS"></label>
+    <div class="g-theta">
+      <div class="kicker" style="color:#4DA3FF">Theta Academy students</div>
+      <div class="small muted" style="margin:4px 0 10px">Enter the batch join code your teacher gave you to see coaching mocks. Not at Theta? Leave it empty.</div>
+      <div class="row" style="gap:8px"><input class="inp" id="p-code" value="${esc(v.code || '')}" placeholder="Batch join code" maxlength="12" style="flex:1;text-transform:uppercase;letter-spacing:.12em" autocomplete="off"><button class="btn" id="p-chk" type="button">Check</button></div>
+      <div class="small" id="p-cmsg" style="margin-top:8px"></div>
+      <label class="g-f" id="p-rollw" style="display:none">Roll number<input class="inp" id="p-roll" value="${esc(v.roll || '')}" maxlength="20"></label>
+    </div>
+    <p class="small g-err" id="p-err"></p>
+    <div class="row" style="gap:10px;justify-content:flex-end">${edit ? '<button class="btn" id="p-cancel" type="button">Cancel</button>' : ''}<button class="btn pri" id="p-save" type="button">${edit ? 'Save' : 'Save and start'}</button></div></div>`;
+  let code = null; // { code, batch } once checked
+  const showBatch = c => {
+    code = c; $('#p-rollw').style.display = c ? '' : 'none';
+    $('#p-cmsg').innerHTML = c ? `<span style="color:var(--ok)">✓ Batch <b>${esc(c.batch)}</b> — coaching mocks for ${esc(c.batch)} will show in your app.</span>` : '';
+  };
+  if (edit && me.batch && me.code) showBatch({ code: me.code, batch: me.batch });
+  const chk = async () => {
+    const raw = $('#p-code').value.trim(); if (!raw) { showBatch(null); return true; }
+    if (edit && me.code && raw.toUpperCase() === me.code && me.batch) { showBatch({ code: me.code, batch: me.batch }); return true; }
+    $('#p-cmsg').innerHTML = '<span class="muted">Checking…</span>';
+    const fb = await A.fb(); const c = await fb.checkCode(raw);
+    if (c) { showBatch(c); return true; }
+    code = null; $('#p-rollw').style.display = 'none'; $('#p-cmsg').innerHTML = `<span class="g-err">${navigator.onLine ? 'That code is not valid. Check it with your teacher.' : 'You are offline: connect to check the code.'}</span>`; return false;
+  };
+  $('#p-chk').onclick = chk;
+  $('#p-code').onchange = chk;
+  if ($('#p-cancel')) $('#p-cancel').onclick = closeGate;
+  $('#p-save').onclick = async () => {
+    const err = t => { $('#p-err').textContent = t; };
+    const name = $('#p-name').value.trim().replace(/\s+/g, ' '), phone = $('#p-phone').value.replace(/[^\d+]/g, ''), school = $('#p-school').value.trim();
+    if (!name) return err('Enter your name.');
+    if (!/^(\+?91)?[6-9]\d{9}$/.test(phone)) return err('Enter a valid 10-digit mobile number.');
+    if (!school) return err('Enter your school.');
+    if (!navigator.onLine) return err('You are offline. Connect to the internet to save your profile.');
+    if (!(await chk())) return err('Fix the batch code, or leave it empty.');
+    if (code && !$('#p-roll').value.trim()) return err('Enter your roll number.');
+    $('#p-save').disabled = true; err('');
+    try {
+      const fb = await A.fb();
+      const p = await fb.saveProfile({ name, phone: phone.slice(-10), school, roll: code ? $('#p-roll').value.trim() : '', batch: code ? code.batch : null, code: code ? code.code : null });
+      setMe(meOf(fb.currentUser() || u, p, fb)); try { localStorage.removeItem(TESTS_K); } catch (e) { }
+      closeGate();
+      if (edit) { toast2('Profile saved'); go(); } else { go(); setTimeout(() => A.done('You are all set ✓', [code ? `Batch ${code.batch}: your coaching mocks appear on Home and in Mock test.` : 'Got a Theta batch code later? Add it in Settings → Account.', 'Your practice data stays on this device.']), 400); }
+      refresh();
+    } catch (e) { $('#p-save').disabled = false; err(e.code === 'permission-denied' ? 'That batch code is no longer active. Ask your teacher for the current one.' : 'Could not save: ' + (e.message || e)); }
+  };
+}
+A.editProfile = async () => { const fb = await A.fb(); const u = fb.currentUser() || A.me(); profileScreen(u, true); };
+
+/* ---------- start-up: open straight away if this device is signed in, check in the background ---------- */
+A.boot = async () => {
+  const me = A.me();
+  if (me && me.ok) { go(); verify(); return; }
+  signInScreen();
+  try { const fb = await A.fb(); const u = (await fb.redirectResult()) || (await fb.ready()); if (u && $('#gate')) await afterSignIn(u); } catch (e) { }
+};
+async function verify() {
+  try {
+    const fb = await A.fb(); const u = await fb.ready();
+    if (!u) { setMe(null); signInScreen('You were signed out. Sign in again to continue.'); return; }
+    refresh();
+  } catch (e) { /* offline and the module is not cached yet: keep going */ }
+}
+let refreshing = false;
+async function refresh() {
+  if (refreshing || !navigator.onLine) return; refreshing = true;
+  try {
+    const fb = await A.fb(); const u = fb.currentUser() || await fb.ready(); if (!u) return;
+    const p = await fb.getProfile(u.uid);
+    if (!p) { profileScreen(u); return; }
+    const before = JSON.stringify(A.cloudTests()) + (A.me() || {}).batch;
+    const me = meOf(u, p, fb); setMe(me);
+    let tests = [];
+    if (me.batch) tests = await fb.batchTests(me.batch);
+    try { localStorage.setItem(TESTS_K, JSON.stringify(tests)); } catch (e) { }
+    await sendPending(fb);
+    if (JSON.stringify(tests) + me.batch !== before && ['home', 'mock', 'calendar', 'settings'].includes(parseHash().name) && !$('#sheet')) go();
+  } catch (e) { console.warn('refresh', e); }
+  finally { refreshing = false; }
+}
+A.refreshCloud = refresh;
+window.addEventListener('online', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && A.me()) refresh(); });
+
+/* answers from a test taken with airplane mode on are sent when the device is back online */
+async function sendPending(fb) {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i); if (!k || !k.startsWith('cbt.att.')) continue;
+    let a; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+    if (!a || !a.cloud || !a.submitted || a.sent || !a.outbox) continue;
+    try { const r = await fb.submitResult(a.id, a.outbox); a.sent = Date.now(); a.sentHow = r; localStorage.setItem(k, JSON.stringify(a)); toast2('Your answers for ' + (a.title || 'the test') + ' were sent to your teacher ✓'); } catch (e) { console.warn('send', e); }
+  }
+}
+
+/* ---------- Settings → Account ---------- */
+A.acctCard = () => {
+  const me = A.me(); if (!me) return '';
+  return `<div class="sec">Account</div><div class="gl acct"><div class="row" style="gap:12px;align-items:center">
+    ${me.photo ? `<img src="${esc(me.photo)}" alt="" width="48" height="48" class="g-ava" referrerpolicy="no-referrer">` : `<span class="g-ava g-ini">${esc((me.name || '?')[0])}</span>`}
+    <div style="min-width:0;flex:1"><b style="font-size:16px">${esc(me.name)}</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(me.email)}</div>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${me.batch ? `<span class="tag" style="color:#4DA3FF;border-color:rgba(77,163,255,.45)">Theta · Batch ${esc(me.batch)}</span>${me.roll ? `<span class="tag">Roll ${esc(me.roll)}</span>` : ''}` : me.blocked ? '<span class="tag bad">Removed from batch — ask your teacher</span>' : '<span class="tag">No Theta batch</span>'}${me.teacher ? '<span class="tag" style="color:var(--teal)">Teacher</span>' : ''}</div></div></div>
+    <div class="small muted" style="margin-top:10px">${esc(me.phone || '')}${me.school ? ' · ' + esc(me.school) : ''}</div>
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" data-a="editprofile">Edit profile${me.batch ? '' : ' · add batch code'}</button>${me.teacher ? '<a class="btn" href="./cbt/teacher.html">Teacher Desk</a>' : ''}<button class="btn" data-a="signout">Sign out</button></div></div>`;
+};
+ACT.editprofile = () => A.editProfile();
+ACT.signout = () => sheet(`<h3>Sign out?</h3><div class="small muted" style="margin-bottom:16px">Your practice data and planner stay on this device. You need to sign in again to use the app.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn pri" data-a="dosignout">Sign out</button></div>`);
+ACT.dosignout = async () => { closeSheet(); try { const fb = await A.fb(); await fb.signOut(); } catch (e) { } setMe(null); try { localStorage.removeItem(TESTS_K); } catch (e) { } signInScreen(); };
+
+/* ---------- the Coaching mock tests card (Home and Mock test) ---------- */
+function attOf(id) { try { return JSON.parse(localStorage.getItem('cbt.att.' + id) || 'null'); } catch (e) { return null; } }
+A.cbtRows = () => {
+  const now = Date.now();
+  return A.cloudTests().map(t => {
+    const a = attOf(t.id); const win = t.mode === 'window'; const end = win ? t.closeAt : t.startAt + ((t.lateMin || 0)) * 60000;
+    let tag = '', btn = 'Open';
+    if (a && a.submitted) { btn = 'View analysis'; tag = a.result ? `<span class="tag">${a.result.total}/${t.maxMarks || 300}</span>` : !a.sent ? '<span class="tag bad">NOT SENT YET</span>' : t.keyReleased ? '<span class="tag" style="color:var(--ok)">KEY OUT</span>' : '<span class="tag">SUBMITTED</span>'; }
+    else if (a && a.started) { btn = 'Resume'; tag = '<span class="tag bad">IN PROGRESS</span>'; }
+    else if (now < t.startAt) { const d = new Date(t.startAt); tag = `<span class="tag">${win ? 'OPENS ' : ''}${d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · ${hhmm(t.startAt)}</span>`; }
+    else if (now <= end) { tag = win ? `<span class="tag bad">OPEN TILL ${new Date(end).toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase()} ${hhmm(end).toUpperCase()}</span>` : '<span class="tag bad">OPEN NOW</span>'; btn = 'Start'; }
+    else { tag = '<span class="tag">MISSED</span>'; btn = 'Details'; }
+    return { id: t.id, title: t.title, sub: t.subtitle || '', href: `./cbt/?t=${encodeURIComponent(t.id)}`, tag, btn };
+  });
+};
+A.cbtHint = () => { const me = A.me(); if (!me) return ''; if (me.blocked) return '<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">You were removed from your Theta batch. Ask your teacher for help.</div>'; if (me.batch) return A.cloudTests().length ? '' : `<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">No mocks scheduled for Batch ${esc(me.batch)} yet. They appear here when your teacher publishes one.</div>`; return '<button class="row" data-a="editprofile" style="width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);color:inherit;padding:10px 0;text-align:left;cursor:pointer"><div class="small"><b>Theta Academy student?</b> <span class="muted">Add your batch join code to see coaching mocks.</span></div><span class="sp"></span><span class="btn sm">Add code</span></button>'; };
 
 /* ===== Study (chemistry): master-file chapters rebuilt as interactive theory, cards, drills and PYQ practice ===== */
 const SCH = [ // master-file chapters; data in study/c/<id>.json  (br: phy / inorg / org)
@@ -5981,7 +6184,7 @@ VZ.inverse = { t: 'f and f⁻¹ are mirror images in y = x', d: 'Reflect the gra
 document.body.classList.toggle('darkq', !!ST.set.darkq); A.applyLook(); try { const rm = localStorage.getItem('amg-restored-msg'); if (rm) { localStorage.removeItem('amg-restored-msg'); setTimeout(() => A.done('Backup restored ✓', JSON.parse(rm).concat(['Everything from the backup is now on this device.'])), 700); } } catch (e) {}
 $$('i[data-ic]').forEach(i => { i.outerHTML = IC[i.dataset.ic] || ''; });
 $$('#side a, #tabbar a').forEach(a => a.addEventListener('click', () => { if (a.getAttribute('href') === location.hash) go(); }));
-go();
+A.boot();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || reloaded) return; reloaded = true; if (document.body.classList.contains('cbt')) { toast2('App updated — it refreshes after this test'); return; } location.reload(); });

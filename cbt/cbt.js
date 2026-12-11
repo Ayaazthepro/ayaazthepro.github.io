@@ -2,6 +2,7 @@
    A test is a "paper pack": pack.json (questions as images cut from the teacher's PDF, sections, marking, rules, key)
    + one image per question. Everything is downloaded into this device's cache before the test, so the test runs with
    airplane mode on. Responses are kept on the device every second (a crash or reload resumes the test). */
+import { unlock } from './paperlock.js?v=5ebaed13';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,10 +19,39 @@ const loadAtt = () => { try { return JSON.parse(localStorage.getItem(LSK(PACK.id
 const log = (type, detail, bad = false) => { ATT.log.push({ t: Date.now(), type, detail, bad }); save(); };
 
 /* ---------- loading the pack into the device cache ---------- */
-let LOCALIMG = null;
+let LOCALIMG = null, CLOUD = null;
+const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
+async function cloudPack(id) {
+  const FB = await import('../fb/fb.js?v=9cf07d2b');
+  const store = await import('./store.js?v=5ebaed13');
+  const u = await FB.ready();
+  if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');
+  let meta = null;
+  if (navigator.onLine) { try { meta = await FB.testMeta(id); } catch (e) { if (e.code === 'permission-denied') throw new Error('This test is not for your batch, or you were removed from the batch. Ask your teacher.'); } }
+  const cached = await store.getCloud(id).catch(() => null);
+  if (meta) await store.putCloud({ id, meta, cipher: cached && cached.meta && cached.meta.iv === meta.iv ? cached.cipher : null, code: cached && cached.meta && cached.meta.iv === meta.iv ? cached.code || null : null }).catch(() => { });
+  else if (cached) meta = cached.meta;
+  if (!meta) throw new Error(navigator.onLine ? 'This test is not available.' : 'You are offline. Connect to the internet once to open this test.');
+  const preview = !!QS.get('preview');
+  PACK = { id: preview ? 'prev-' + id : id, title: meta.title, subtitle: meta.subtitle, duration: meta.duration, maxMarks: meta.maxMarks, startAt: new Date(meta.startAt).toISOString(),
+    lateMin: meta.lateMin, keyRelease: meta.keyRelease, marking: meta.marking, rules: meta.rules, questions: meta.questions, cloud: true,
+    mode: meta.mode || 'fixed', closeAt: meta.closeAt || null, startCode: meta.mode !== 'window', autoCode: meta.mode === 'window' };
+  const same = cached && cached.meta && cached.meta.iv === meta.iv;
+  CLOUD = { FB, store, id, meta, uid: u.uid, cipher: same ? cached.cipher : null, code: same ? cached.code || null : null };
+  if (preview) { PACK.preview = true; PACK.demo = true; try { const k = await FB.teacherKey(id); PACK.key = k.key; PACK.previewCode = k.startCode; if (PACK.autoCode) CLOUD.code = k.startCode; } catch (e) { } }
+  else { try { const k = JSON.parse(localStorage.getItem('cbt.key.' + id) || 'null'); if (k) PACK.key = k; } catch (e) { } }
+}
+async function unlockPaper(code) {
+  const r = await unlock(CLOUD.cipher, CLOUD.meta.salt, CLOUD.meta.iv, code);
+  if (!r) return false;
+  PACK.questions = r.pack.questions;
+  for (const q of PACK.questions) IMG[q.n] = URL.createObjectURL(r.images[q.n]);
+  return true;
+}
 async function getPack() {
+  if (QS.get('t')) return cloudPack(QS.get('t'));
   if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
-    const { getTest } = await import('./store.js?v=3860a0eb');
+    const { getTest } = await import('./store.js?v=5ebaed13');
     const rec = await getTest(QS.get('local'));
     if (!rec) throw new Error('This test is not saved on this device.');
     PACK = rec.pack; LOCALIMG = rec.images;
@@ -38,6 +68,21 @@ async function getPack() {
   PACK = await res.json();
 }
 async function getImages(onp) {
+  if (CLOUD) {
+    const n = CLOUD.meta.chunks || 1;
+    if (!CLOUD.cipher) {
+      if (!PACK.preview && Date.now() < CLOUD.meta.openAt) throw Object.assign(new Error('wait'), { wait: CLOUD.meta.openAt });
+      if (!navigator.onLine) throw new Error('You are offline. Connect to the internet to download the paper');
+      CLOUD.cipher = await CLOUD.FB.paper(CLOUD.id, n, onp);
+      if (PACK.autoCode && !CLOUD.code) CLOUD.code = await CLOUD.FB.openCode(CLOUD.id);
+      await CLOUD.store.putCloud({ id: CLOUD.id, meta: CLOUD.meta, cipher: CLOUD.cipher, code: CLOUD.code }).catch(() => { });
+    } else {
+      if (PACK.autoCode && !CLOUD.code) { if (!navigator.onLine) throw new Error('You are offline. Connect to the internet once to finish downloading the paper'); CLOUD.code = await CLOUD.FB.openCode(CLOUD.id); await CLOUD.store.putCloud({ id: CLOUD.id, meta: CLOUD.meta, cipher: CLOUD.cipher, code: CLOUD.code }).catch(() => { }); }
+      onp && onp(n, n);
+    }
+    if (ATT && ATT.code && !Object.keys(IMG).length && !(await unlockPaper(ATT.code))) throw new Error('could not unlock the paper');
+    return;
+  }
   if (LOCALIMG) { let d = 0; for (const q of PACK.questions) { IMG[q.n] = URL.createObjectURL(LOCALIMG[q.n]); onp && onp(++d, PACK.questions.length); } return; }
   const cache = 'caches' in window ? await caches.open('cbt-pack') : null;
   let done = 0;
@@ -68,8 +113,15 @@ const rules = () => Object.assign({ requireOffline: true, maxLeaves: 3, netGrace
 const marking = t => (PACK.marking || {})[t] || [4, -1];
 
 /* test window: the start time the teacher set, and how late a student may still start */
+const whenS = ms => new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function window_() {
   if (!PACK.startAt || PACK.preview) return { open: true };
+  if (PACK.mode === 'window') {
+    const st = new Date(PACK.startAt).getTime(), now = Date.now();
+    if (now < st) return { open: false, msg: `This test opens on ${whenS(st)} — in ${fmt((st - now) / 1000)}.` };
+    if (now >= PACK.closeAt) return { open: false, msg: `This test closed on ${whenS(PACK.closeAt)}. Ask your teacher.` };
+    return { open: true };
+  }
   const st = new Date(PACK.startAt).getTime(), now = Date.now(), late = (PACK.lateMin || 0) * 60000;
   if (now < st) return { open: false, msg: `The test opens at ${new Date(st).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — in ${fmt((st - now) / 1000)}. You can download the paper now.` };
   if (now > st + late) return { open: false, msg: 'The time to start this test is over. Ask your teacher.' };
@@ -77,8 +129,10 @@ function window_() {
 }
 function keyAvail() {
   if (!PACK.key) return false;
+  if (PACK.cloud) return true;
   if (PACK.preview || !PACK.keyRelease || PACK.keyRelease === 'instant') return true;
   try { if (localStorage.getItem('cbt.rel.' + PACK.id) === '1') return true; } catch (e) { }
+  if (PACK.keyRelease === 'end' && PACK.mode === 'window') return Date.now() > PACK.closeAt;
   if (PACK.keyRelease === 'end' && PACK.startAt) return Date.now() > new Date(PACK.startAt).getTime() + ((PACK.lateMin || 0) + PACK.duration) * 60000;
   return false;
 }
@@ -101,7 +155,8 @@ function header(extra = '') {
 function introScreen() {
   const R = rules();
   const n = PACK.questions.length, subs = subjects();
-  const name = (() => { try { return localStorage.getItem('cbt.name') || ''; } catch (e) { return ''; } })();
+  const me = PACK.cloud ? meCache() : null;
+  const name = me ? me.name : (() => { try { return localStorage.getItem('cbt.name') || ''; } catch (e) { return ''; } })();
   APP.innerHTML = header() + `<div class="page">
   <div class="card"><h2>${esc(PACK.title)}</h2><div class="note">${esc(PACK.subtitle || '')}</div>
     <div class="score" style="margin-top:12px">
@@ -110,7 +165,7 @@ function introScreen() {
       <div class="k"><small>Maximum marks</small><b>${PACK.maxMarks || n * 4}</b></div>
       <div class="k"><small>Subjects</small><b style="font-size:16px">${subs.map(s => SUBN[s]).join(' · ')}</b></div>
     </div>
-    <div class="field" style="margin-top:14px"><label class="note">Candidate name</label><input id="nm" value="${esc(name)}" placeholder="Your full name" maxlength="40"></div>
+    <div class="field" style="margin-top:14px"><label class="note">Candidate name</label><input id="nm" value="${esc(name)}" placeholder="Your full name" maxlength="40" ${me ? 'readonly' : ''}>${me ? `<span class="note">${me.roll ? 'Roll ' + esc(me.roll) + ' · ' : ''}${me.batch ? 'Batch ' + esc(me.batch) + ' · ' : ''}${esc(me.email)}</span>` : ''}</div>
   </div>
   <div class="card ins"><h2>General Instructions</h2>
     <ol>
@@ -126,6 +181,7 @@ function introScreen() {
     </ol>
     <h3>Rules of this test</h3>
     <ol>
+      ${PACK.mode === 'window' && !PACK.preview ? `<li><b>This test is open until ${whenS(PACK.closeAt)}.</b> Start it any time before then. It must be finished by the closing time${PACK.closeAt - Date.now() < PACK.duration * 60000 ? ` — <b style="color:var(--red)">if you start now you get only ${Math.max(0, Math.floor((PACK.closeAt - Date.now()) / 60000))} minutes</b>` : ''}. You get one attempt.</li>` : ''}
       ${R.requireOffline ? `<li><b>Airplane mode (or Wi-Fi off) must stay on for the whole test.</b> If the internet comes back, a ${R.netGrace}-second warning appears; if it is still on when the warning ends, <b>the test is submitted automatically</b>.</li>` : ''}
       <li>The test runs in full screen. Leaving it (switching apps or tabs, minimising, pressing Esc) gives a warning; after <b>${R.maxLeaves} warnings the test is submitted automatically</b>. Every exit is recorded for your teacher.</li>
       <li>Copying, right-click, printing and screenshots are disabled. Do not refresh or close this page; if the device restarts, open the test again and it resumes where you stopped (the clock keeps running).</li>
@@ -151,13 +207,13 @@ async function readyScreen(name) {
       <div id="r-fs"><span class="${FS_OK ? 'ok' : 'note'}">${FS_OK ? '✓' : '–'}</span> ${FS_OK ? 'The test opens in full screen when you start.' : 'This device cannot lock full screen; leaving the test page is still detected.'}</div>
     </div>
     <div class="prog"><i id="pbar"></i></div>
-    ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(PACK.startCode)}</b></span>` : ''}</div>` : ''}
+    ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(PACK.previewCode || PACK.startCode)}</b></span>` : ''}</div>` : ''}
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <button class="btn g big" id="start" disabled>Start the test</button>
       ${PACK.demo && R.requireOffline ? `<button class="link" id="skipnet">${PACK.preview ? 'Teacher test run' : 'Demo only'}: start without airplane mode</button>` : ''}
     </div>
     <p class="note" id="why" style="margin-top:8px"></p></div></div>`;
-  let dl = false, skipNet = false;
+  let dl = false, skipNet = false, codeMsg = '', unlocking = false;
   const upd = () => {
     if (!$('#r-net')) return;
     const off = !navigator.onLine;
@@ -167,29 +223,44 @@ async function readyScreen(name) {
       : `<span class="note">–</span> Internet check skipped (demo).`;
     const W = window_();
     const ok = dl && (!need || off) && W.open;
+    if (unlocking) return;
     $('#start').disabled = !ok;
-    $('#why').textContent = !W.open ? W.msg : !dl ? 'Wait for the paper to finish downloading.' : (need && !off) ? 'The Start button turns on when the internet is off.' : '';
+    $('#why').textContent = !W.open ? W.msg : !dl ? 'Wait for the paper to finish downloading.' : (need && !off) ? 'The Start button turns on when the internet is off.' : codeMsg;
   };
   window.addEventListener('online', upd); window.addEventListener('offline', upd);
   const poll = setInterval(upd, 1000);
   const stopUpd = () => { clearInterval(poll); window.removeEventListener('online', upd); window.removeEventListener('offline', upd); };
   upd();
-  try {
-    await getImages((d, n) => { $('#dlc').textContent = `${d} / ${n}`; $('#pbar').style.width = (100 * d / n) + '%'; });
-    dl = true; $('#r-dl').innerHTML = `<span class="ok">✓</span> Question paper downloaded: ${PACK.questions.length} questions saved on this device.`;
-  } catch (e) { $('#r-dl').innerHTML = `<span class="no">✗</span> Download failed: ${esc(e.message)}. Check the internet and reload.`; }
-  upd();
+  const fetchPaper = async () => {
+    try {
+      await getImages((d, n) => { if (!$('#dlc')) return; $('#dlc').textContent = `${d} / ${n}`; $('#pbar').style.width = (100 * d / n) + '%'; });
+      dl = true; $('#r-dl').innerHTML = `<span class="ok">✓</span> Question paper downloaded: ${PACK.questions.length} questions saved on this device${!PACK.cloud ? '' : PACK.autoCode ? ' — it unlocks when you press Start' : ', locked until you type the start code'}.`;
+    } catch (e) {
+      if (!$('#r-dl')) return;
+      if (e.wait) { $('#r-dl').innerHTML = `<span class="no">…</span> The paper downloads ${PACK.mode === 'window' ? 'when the test opens, on' : 'at'} <b>${PACK.mode === 'window' ? whenS(e.wait) : new Date(e.wait).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b>${PACK.mode === 'window' ? '' : ' (60 minutes before the start)'}. Keep this page open with the internet on — it downloads by itself.`; setTimeout(fetchPaper, Math.min(Math.max(1000, e.wait - Date.now() + 1500), 2 ** 31 - 1)); }
+      else { $('#r-dl').innerHTML = `<span class="no">✗</span> Download failed: ${esc(e.message)}. ${PACK.cloud ? 'Turn the internet on to download it.' : 'Check the internet and reload.'}`; if (PACK.cloud) window.addEventListener('online', fetchPaper, { once: true }); }
+    }
+    upd();
+  };
+  await fetchPaper();
   if ($('#skipnet')) $('#skipnet').onclick = () => { skipNet = true; upd(); };
   $('#start').onclick = async () => {
-    if (PACK.startCode) {
+    let code = null;
+    if (PACK.cloud) {
+      code = PACK.autoCode ? CLOUD.code : ($('#code').value || '').trim();
+      unlocking = true; $('#start').disabled = true; $('#why').textContent = 'Unlocking the paper…';
+      let ok = false; try { ok = !!code && await unlockPaper(code); } catch (e) { console.error(e); }
+      unlocking = false;
+      if (!ok) { codeMsg = PACK.autoCode ? 'The paper could not be unlocked. Turn the internet on for a moment and reload this page.' : 'Wrong start code.'; $('#why').textContent = codeMsg; if ($('#code')) $('#code').style.borderColor = 'var(--red)'; upd(); return; }
+    } else if (PACK.startCode) {
       const c = ($('#code').value || '').trim();
       if (c !== String(PACK.startCode)) { $('#why').textContent = 'Wrong start code.'; $('#code').style.borderColor = 'var(--red)'; return; }
     }
     stopUpd();
     await reqFS();
     const now = Date.now();
-    const hardEnd = PACK.startAt && !PACK.preview ? new Date(PACK.startAt).getTime() + ((PACK.lateMin || 0) + PACK.duration) * 60000 : Infinity;
-    ATT = { id: PACK.id, name, started: now, endAt: Math.min(now + PACK.duration * 60000, hardEnd), ans: {}, mark: {}, vis: {}, time: {}, log: [], leaves: 0, netGuard: R.requireOffline && !skipNet, cur: 0, submitted: false, device: navigator.userAgent };
+    const hardEnd = PACK.preview || !PACK.startAt ? Infinity : PACK.mode === 'window' ? PACK.closeAt : new Date(PACK.startAt).getTime() + ((PACK.lateMin || 0) + PACK.duration) * 60000;
+    ATT = { id: PACK.id, name, started: now, endAt: Math.min(now + PACK.duration * 60000, hardEnd), ans: {}, mark: {}, vis: {}, time: {}, log: [], leaves: 0, netGuard: R.requireOffline && !skipNet, cur: 0, submitted: false, device: navigator.userAgent, code, cloud: !!PACK.cloud && !PACK.preview, title: PACK.title };
     log('start', `Test started${ATT.netGuard ? ' with airplane mode on' : ' (internet check skipped)'}`);
     examScreen();
   };
@@ -425,6 +496,7 @@ function submit(reason) {
   ATT.submitted = Date.now(); ATT.reason = reason; ATT.used = Math.min(PACK.duration * 60, (ATT.submitted - ATT.started) / 1000);
   log('submit', REASON[reason] || reason, reason === 'internet' || reason === 'left');
   ATT.result = keyAvail() ? evaluate() : null;
+  if (ATT.cloud) { const me = meCache() || {}; ATT.outbox = { name: me.name || ATT.name, email: me.email || '', roll: me.roll || '', batch: me.batch || '', ans: ATT.ans, mark: ATT.mark, time: ATT.time, log: ATT.log, leaves: ATT.leaves, reason: ATT.reason, started: ATT.started, submitted: ATT.submitted, used: ATT.used, device: ATT.device }; }
   save(); keepResult();
   document.body.classList.remove('exam'); closeOverlay(); exitFS();
   showResult(true);
@@ -461,8 +533,34 @@ function keepResult() {
   } catch (e) { }
 }
 
+async function sendNow() {
+  if (!ATT.cloud || ATT.sent || !ATT.outbox || !navigator.onLine) return false;
+  try { const r = await CLOUD.FB.submitResult(CLOUD.id, ATT.outbox); ATT.sent = Date.now(); ATT.sentHow = r; save(); return true; } catch (e) { console.warn(e); return false; }
+}
+let RANKS = null, CLOUD_TRIED = false;
+async function cloudExtras(fresh) {
+  if (CLOUD_TRIED || !CLOUD || PACK.preview) return; CLOUD_TRIED = true;
+  let again = false;
+  if (await sendNow()) again = true;
+  if (!PACK.key && navigator.onLine) { const k = await CLOUD.FB.answerKey(CLOUD.id).catch(() => null); if (k) { PACK.key = k; try { localStorage.setItem('cbt.key.' + CLOUD.id, JSON.stringify(k)); } catch (e) { } again = true; } }
+  if (PACK.key && navigator.onLine) { RANKS = await CLOUD.FB.ranks(CLOUD.id).catch(() => null); if (RANKS) again = true; }
+  if (again) showResult(fresh);
+}
+window.addEventListener('online', () => { if (ATT && ATT.submitted && CLOUD) { CLOUD_TRIED = false; cloudExtras(false); } });
+function sendLine() {
+  if (!ATT.cloud) return '';
+  return ATT.sent ? `<p class="sent ok">✓ Your answers were sent to your teacher.</p>` : `<p class="sent no">Your answers are saved on this device. <b>Turn airplane mode off</b> (or Wi-Fi on) to send them to your teacher — they go automatically.</p>`;
+}
+function rankCard() {
+  if (!RANKS || !RANKS.list) return '';
+  const L = RANKS.list, i = L.findIndex(r => r.uid === CLOUD.uid);
+  return `<div class="card"><h2>Rank list</h2>${i >= 0 ? `<p style="font-size:18px">Your rank: <b>${L[i].total === (L[i - 1] || {}).total ? L.findIndex(r => r.total === L[i].total) + 1 : i + 1}</b> of ${L.length}</p>` : ''}
+    <table class="sum"><tr><th>Rank</th><th>Name</th><th>Batch</th><th>Score</th><th>Physics</th><th>Chemistry</th><th>Maths</th></tr>${L.slice(0, 20).map((r, j) => `<tr style="${r.uid === CLOUD.uid ? 'background:#e8f1ff;font-weight:700' : ''}"><td>${L.findIndex(x => x.total === r.total) + 1}</td><td>${esc(r.name)}</td><td>${esc(r.batch)}</td><td><b>${r.total}</b></td><td>${r.p ?? '—'}</td><td>${r.c ?? '—'}</td><td>${r.m ?? '—'}</td></tr>`).join('')}</table>
+    ${L.length > 20 ? `<p class="note">Top 20 of ${L.length} shown.</p>` : ''}</div>`;
+}
 function showResult(fresh) {
   document.body.classList.remove('exam');
+  cloudExtras(fresh);
   if (!ATT.result && keyAvail()) { ATT.result = evaluate(); save(); keepResult(); }
   const R = ATT.result, n = PACK.questions.length, subs = subjects();
   const attempted = Object.keys(ATT.ans).filter(k => ATT.ans[k] != null && ATT.ans[k] !== '').length;
@@ -478,8 +576,9 @@ function showResult(fresh) {
         <div class="k"><small>Accuracy</small><b>${attempted ? Math.round(100 * Object.values(R.per).filter(x => x.res === 'c').length / attempted) : 0}%</b></div>` : ''}
         <div class="k"><small>Time used</small><b style="font-size:20px">${fmt(ATT.used)}</b></div>
       </div>
-      ${R ? '' : `<p style="margin-top:14px"><b>The answer key has not been released yet.</b> Your teacher releases it; your score and full analysis appear here then.</p>`}
-    </div>`;
+      ${R ? '' : `<p style="margin-top:14px"><b>The answer key has not been released yet.</b> Your teacher releases it; your score and full analysis appear here then${PACK.cloud ? ' (open this test again from the app when you are online)' : ''}.</p>`}
+      ${sendLine()}
+    </div>${rankCard()}`;
   if (R) {
     const subRow = s => { const qs = PACK.questions.filter(q => q.sub === s); const g = r => qs.filter(q => R.per[q.n].res === r).length; const at = qs.filter(q => R.per[q.n].res !== 'u').length;
       return `<tr><td>${SUBN[s]}</td><td><b>${qs.reduce((a, q) => a + R.per[q.n].m, 0)}</b> / ${qs.length * 4}</td><td>${at}</td><td>${g('c')}</td><td>${g('w')}</td><td>${g('u')}</td><td>${at ? Math.round(100 * g('c') / at) : 0}%</td><td>${mmss(qs.reduce((a, q) => a + (ATT.time[q.n] || 0), 0))}</td></tr>`; };

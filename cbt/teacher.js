@@ -1,20 +1,27 @@
-/* Teacher Desk: upload a paper (+ solutions) PDF -> questions + answer key -> check -> schedule -> publish.
-   Until Firebase is connected, publishing saves the test on this device (IndexedDB) for a test run. */
-import * as P from './paperproc.js?v=3860a0eb';
-import { putTest, allTests, delTest, getTest, syncIndex } from './store.js?v=3860a0eb';
+/* Teacher Desk: sign in with a Theta teacher Google account → upload a paper (+ solutions) PDF → check →
+   schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
+   Students tab: batch join codes and every student's profile. */
+import * as P from './paperproc.js?v=5ebaed13';
+import * as FB from '../fb/fb.js?v=9cf07d2b';
+import { lock } from './paperlock.js?v=5ebaed13';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SUBN = { p: 'Physics', c: 'Chemistry', m: 'Mathematics' };
 const APP = $('#app');
-let TAB = 'tests', W = null;
+let TAB = 'tests', W = null, ME = null, RES_T = null, ST_F = 'all';
+const dt = ms => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const tm = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const busy = (t = 'Loading…') => `<div class="card"><p class="note">${t}</p></div>`;
+const fail = e => `<div class="card"><h2>Something went wrong</h2><p>${esc(e.message || e)}</p><p class="note">${e.code === 'permission-denied' ? 'Firestore refused this. Check that the security rules from the setup step are published.' : navigator.onLine ? '' : 'You are offline.'}</p></div>`;
 
 function shell(body) {
   APP.innerHTML = `<div class="dk-top"><div class="logo"><b>THETA ACADEMY</b><span>Teacher Desk · CBT mocks</span></div>
-    <div class="who"><span>Firebase sign-in not connected yet</span><span class="pill warn">Saving tests on this laptop</span></div></div>
-    <div class="dk-nav">${[['tests', 'Tests'], ['new', '+ New test'], ['results', 'Results'], ['students', 'Students']].map(([k, l]) => `<button data-t="${k}" class="${TAB === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="who">${ME ? `<span>Signed in as <b>${esc(ME.email)}</b></span><button class="btn" id="so">Sign out</button>` : ''}<a class="btn" href="../#/home">Open the app</a></div></div>
+    ${ME ? `<div class="dk-nav">${[['tests', 'Tests'], ['new', '+ New test'], ['results', 'Results'], ['students', 'Students & codes']].map(([k, l]) => `<button data-t="${k}" class="${TAB === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
     <div class="dk">${body}</div>`;
   $$('.dk-nav [data-t]').forEach(b => b.onclick = () => { TAB = b.dataset.t; if (TAB === 'new' && !W) W = { step: 1 }; render(); });
+  if ($('#so')) $('#so').onclick = async () => { await FB.signOut(); ME = null; boot(); };
 }
 async function render() {
   if (TAB === 'tests') return testsTab();
@@ -23,25 +30,55 @@ async function render() {
   if (TAB === 'students') return studentsTab();
 }
 
+/* ---------------- sign-in ---------------- */
+async function boot() {
+  shell(busy('Checking sign-in…'));
+  let u = await FB.redirectResult() || await FB.ready();
+  if (!u) {
+    shell(`<div class="card" style="max-width:520px;margin:40px auto;text-align:center"><h2>Teacher sign-in</h2>
+      <p>Sign in with your Theta teacher Google account.</p><button class="btn b big" id="si">Sign in with Google</button><p class="note" id="sm"></p></div>`);
+    $('#si').onclick = async () => { $('#sm').textContent = 'Opening Google sign-in…'; try { const v = await FB.signIn(); if (v) boot(); } catch (e) { $('#sm').textContent = 'Could not sign in: ' + (e.code === 'auth/popup-closed-by-user' ? 'the window was closed.' : e.message); } };
+    return;
+  }
+  if (!FB.isTeacher(u)) {
+    shell(`<div class="card" style="max-width:560px;margin:40px auto;text-align:center"><h2>Not a teacher account</h2>
+      <p><b>${esc(u.email)}</b> is not on the Theta teacher list, so the Teacher Desk is closed for it.</p>
+      <div style="display:flex;gap:10px;justify-content:center"><button class="btn b" id="sw">Use another account</button><a class="btn" href="../#/home">Back to the app</a></div></div>`);
+    $('#sw').onclick = async () => { await FB.signOut(); boot(); };
+    return;
+  }
+  ME = u; render();
+}
+
 /* ---------------- Tests ---------------- */
 async function testsTab() {
-  const list = (await allTests()).sort((a, b) => (a.pack.startAt || '').localeCompare(b.pack.startAt || ''));
-  syncIndex(list);
-  const rel = id => { try { return localStorage.getItem('cbt.rel.' + id) === '1'; } catch (e) { return false; } };
-  shell(`<div class="card"><h2>Your tests</h2>
-    ${list.length ? `<table class="tl"><tr><th>Test</th><th>Date &amp; time</th><th>Questions</th><th>Start code</th><th>Answer key</th><th></th></tr>
-    ${list.map(t => { const p = t.pack; const d = p.startAt ? new Date(p.startAt) : null; const r = p.keyRelease === 'instant' || rel(t.id);
-      return `<tr><td><b>${esc(p.title)}</b><div class="note">${esc(p.subtitle || '')}</div></td>
-      <td>${d ? d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '<br>' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<div class="note">${p.duration} min</div></td>
-      <td>${p.questions.length}</td><td><b style="font:800 16px ui-monospace,monospace;letter-spacing:2px;color:var(--blue)">${esc(p.startCode)}</b></td>
-      <td>${r ? '<span class="pill ok">Released</span>' : '<span class="pill">Hidden</span>'}<div class="note">${p.keyRelease === 'instant' ? 'shown right after submitting' : p.keyRelease === 'end' ? 'shown after the test window ends' : 'you release it'}</div></td>
-      <td>${p.keyRelease !== 'instant' ? `<button class="btn ${r ? '' : 'g'}" data-rel="${t.id}">${r ? 'Hide key' : 'Release key'}</button>` : ''}
-        <button class="btn b" data-run="${t.id}">Test run</button><button class="btn" data-del="${t.id}">Delete</button></td></tr>`; }).join('')}</table>`
+  shell(busy('Loading your tests…'));
+  let list; try { list = await FB.listTests(); } catch (e) { return shell(fail(e)); }
+  const keys = await Promise.all(list.map(t => FB.teacherKey(t.id).catch(() => ({}))));
+  const now = Date.now();
+  shell(`<div class="card"><h2>Published tests</h2>
+    ${list.length ? `<table class="tl"><tr><th>Test</th><th>Batches</th><th>Date &amp; time</th><th>Start code</th><th>Answer key</th><th></th></tr>
+    ${list.map((t, i) => { const endAt = t.mode === 'window' ? t.closeAt : t.startAt + (t.lateMin + t.duration) * 60000; const live = now >= t.startAt && now <= endAt; const auto = t.keyRelease === 'instant' || (t.keyRelease === 'end' && now > endAt);
+      return `<tr><td><b>${esc(t.title)}</b><div class="note">${t.questions.length} questions · ${t.duration} min${live ? ' · <b style="color:var(--green)">LIVE NOW</b>' : ''}</div></td>
+      <td>${t.batches.map(b => `<span class="pill">${esc(b)}</span>`).join(' ')}</td>
+      <td>${t.mode === 'window' ? `<b>Window</b><br>${dt(t.startAt)} ${tm(t.startAt)}<br>→ ${dt(t.closeAt)} ${tm(t.closeAt)}` : `${dt(t.startAt)}<br>${tm(t.startAt)}<div class="note">late start ${t.lateMin} min</div>`}</td>
+      <td>${t.mode === 'window' ? '<span class="note">unlocks by itself</span>' : `<b style="font:800 16px ui-monospace,monospace;letter-spacing:2px;color:var(--blue)">${esc(keys[i].startCode || '—')}</b>`}</td>
+      <td>${t.keyReleased || auto ? '<span class="pill ok">Released</span>' : '<span class="pill">Hidden</span>'}<div class="note">${t.keyRelease === 'instant' ? 'right after each student submits' : t.keyRelease === 'end' ? 'when the test window ends' : 'when you release it'}</div></td>
+      <td style="white-space:nowrap">${t.keyRelease === 'manual' || t.keyReleased ? `<button class="btn ${t.keyReleased ? '' : 'g'}" data-rel="${i}">${t.keyReleased ? 'Hide key' : 'Release key'}</button>` : ''}
+        <button class="btn b" data-run="${t.id}">Test run</button><button class="btn" data-res="${t.id}">Results</button><button class="btn" data-del="${i}">Delete</button></td></tr>`; }).join('')}</table>`
       : `<div class="empty">No tests yet. Press <b>+ New test</b> to upload a paper.</div>`}
-    <div class="info">Students will see published tests in their app once Firebase is connected. For now a published test is kept on this laptop, so you can test-run it here.</div></div>`);
-  $$('[data-rel]').forEach(b => b.onclick = () => { const k = 'cbt.rel.' + b.dataset.rel; try { localStorage.setItem(k, localStorage.getItem(k) === '1' ? '0' : '1'); } catch (e) { } render(); });
-  $$('[data-run]').forEach(b => b.onclick = () => { location.href = `./?local=${encodeURIComponent(b.dataset.run)}&preview=1`; });
-  $$('[data-del]').forEach(b => b.onclick = async () => { await delTest(b.dataset.del); render(); });
+    <div class="info">Students of the chosen batches see each test in their app and calendar. The paper downloads to their device from 60 minutes before the start and stays locked until they type the start code you read out.</div></div>`);
+  $$('[data-rel]').forEach(b => b.onclick = async () => {
+    const t = list[+b.dataset.rel]; b.disabled = true;
+    try {
+      if (t.keyReleased) await FB.setKeyReleased(t, false);
+      else { b.textContent = 'Ranking…'; const rows = await scored(t); await FB.setKeyReleased(t, true, { updated: Date.now(), max: t.maxMarks, list: rows.map(r => ({ uid: r.uid, name: r.name, roll: r.roll || '', batch: r.batch || '', total: r.total, p: r.bySub.p ?? null, c: r.bySub.c ?? null, m: r.bySub.m ?? null })) }); }
+      render();
+    } catch (e) { alert('Could not change the key: ' + e.message); b.disabled = false; }
+  });
+  $$('[data-run]').forEach(b => b.onclick = () => { location.href = `./?t=${encodeURIComponent(b.dataset.run)}&preview=1`; });
+  $$('[data-res]').forEach(b => b.onclick = () => { RES_T = b.dataset.res; TAB = 'results'; render(); });
+  $$('[data-del]').forEach(b => b.onclick = async () => { const t = list[+b.dataset.del]; if (!confirm(`Delete "${t.title}"? Students stop seeing it. Results already sent are kept.`)) return; await FB.hideTest(t); render(); });
 }
 
 /* ---------------- New test ---------------- */
@@ -122,7 +159,7 @@ function check() {
   $('#next').onclick = () => {
     const b = W.qs.filter(q => keyBad(q, W.key[q.n]));
     if (b.length && !confirm(`${b.length} question(s) have no valid key (e.g. Q${b[0].n}). Continue anyway?`)) return;
-    W.step = 4; try { localStorage.setItem('cbt.teacher', '1'); } catch (e) { }
+    W.step = 4;
 render();
   };
 }
@@ -132,78 +169,205 @@ function zoom(q) {
   d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); };
   document.body.appendChild(d);
 }
-const code6 = () => String(Math.floor(100000 + Math.random() * 900000));
-function schedule() {
+const code6 = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+async function schedule() {
   if (!W.code) W.code = code6();
+  if (!W.batchList) { shell(busy('Loading batches…')); try { W.batchList = [...new Set((await FB.listCodes()).map(c => c.batch))].sort(); } catch (e) { W.batchList = []; } if (!W.batches) W.batches = W.batchList.slice(0, 1); }
   const t = new Date(Date.now() + 86400000); t.setHours(9, 0, 0, 0);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const now = new Date(), c2 = new Date(Date.now() + 2 * 86400000); c2.setHours(23, 0, 0, 0);
   shell(`${steps(4)}<div class="card"><h2>Schedule and publish</h2>
-    <div class="form">
-      <label>Test name<input id="ti" value="${esc(W.title || 'Full Syllabus Test')}"></label>
-      <label>Batch<input id="ba" value="B3"></label>
+    <div class="form"><label style="grid-column:1/-1;max-width:520px">Test name<input id="ti" value="${esc(W.title || 'Full Syllabus Test')}"></label></div>
+    <h3 style="margin-top:16px">Timing</h3>
+    <div class="radio modes">
+      <label><input type="radio" name="md" value="fixed" checked> <b>Everyone together at a fixed time</b> — you read out a start code in class</label>
+      <label><input type="radio" name="md" value="window"> <b>Any time within a window</b> — each student starts when they like before it closes (no start code to read out)</label>
+    </div>
+    <div class="form" id="f-fixed" style="margin-top:10px">
       <label>Date<input id="dt" type="date" value="${iso(t)}"></label>
       <label>Start time<input id="tm" type="time" value="09:00"></label>
-      <label>Duration (minutes)<input id="du" type="number" value="180" min="10" max="300"></label>
       <label>Late start allowed until (minutes after start)<input id="lt" type="number" value="15" min="0" max="120"></label>
+    </div>
+    <div id="f-win" style="display:none;margin-top:10px">
+      <div class="form">
+        <label>Opens on<input id="od" type="date" value="${iso(now)}"></label>
+        <label>Opens at<input id="ot" type="time" value="${hm(now)}"></label>
+        <label>Closes after<select id="cl"><option value="1">1 day</option><option value="2" selected>2 days</option><option value="3">3 days</option><option value="7">1 week</option><option value="c">A date I choose</option></select></label>
+      </div>
+      <div class="form" id="f-cust" style="display:none;margin-top:12px">
+        <label>Closes on<input id="cd2" type="date" value="${iso(c2)}"></label>
+        <label>Closes at<input id="ct" type="time" value="23:00"></label>
+      </div>
+      <p class="note" id="wsum" style="margin-top:10px"></p>
+    </div>
+    <div class="form" style="margin-top:12px">
+      <label>Duration (minutes)<input id="du" type="number" value="180" min="10" max="300"></label>
       <label>Leave-screen warnings before auto-submit<input id="lv" type="number" value="3" min="0" max="10"></label>
       <label>Airplane mode<select id="ap"><option value="1">Required for the whole test</option><option value="0">Not required</option></select></label>
     </div>
+    <h3 style="margin-top:18px">Which batches take this test?</h3>
+    <div class="radio" id="bts">${W.batchList.length ? W.batchList.map(b => `<label><input type="checkbox" value="${esc(b)}" ${W.batches.includes(b) ? 'checked' : ''}> Batch <b>${esc(b)}</b></label>`).join('') : '<span class="note">No batches yet: make a join code in <b>Students &amp; codes</b> first, or type a batch below.</span>'}</div>
+    <label class="note" style="display:block;margin-top:8px">Another batch (optional)<input id="bx" placeholder="e.g. B4" style="margin-left:8px;width:90px"></label>
     <h3 style="margin-top:18px">When do students see the answer key and their score?</h3>
     <div class="radio">
       <label><input type="radio" name="kr" value="manual" checked> When I press <b>Release key</b> (recommended)</label>
       <label><input type="radio" name="kr" value="end"> Automatically when the test window ends</label>
       <label><input type="radio" name="kr" value="instant"> Immediately after each student submits</label>
     </div>
-    <h3 style="margin-top:18px">Start code</h3>
+    <div id="f-code"><h3 style="margin-top:18px">Start code</h3>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="code" id="cd">${W.code}</span><button class="btn" id="rg">New code</button>
-      <span class="note">Read it out in class at the start time. The paper stays locked on students' phones and laptops until they type it.</span></div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button class="btn" id="back">← Back to check</button><button class="btn g big" id="pub">Publish test</button></div></div>`);
+      <span class="note">Read it out in class at the start time. The paper is locked with this code, so nobody can open it before.</span></div></div>
+    <p class="note" id="pm" style="margin-top:14px"></p><div class="prog" id="pw" style="display:none"><i id="pb"></i></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn" id="back">← Back to check</button><button class="btn g big" id="pub">Publish test</button></div></div>`);
   $('#rg').onclick = () => { W.code = code6(); $('#cd').textContent = W.code; };
+  const mode = () => $$('[name=md]').find(r => r.checked).value;
+  const win = () => {
+    const o = new Date(`${$('#od').value}T${$('#ot').value}`);
+    const c = $('#cl').value === 'c' ? new Date(`${$('#cd2').value}T${$('#ct').value}`) : new Date(o.getTime() + (+$('#cl').value) * 86400000);
+    return [o, c];
+  };
+  const fmtW = d => d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const sync = () => {
+    const w = mode() === 'window';
+    $('#f-fixed').style.display = w ? 'none' : ''; $('#f-win').style.display = w ? '' : 'none'; $('#f-code').style.display = w ? 'none' : '';
+    $('#f-cust').style.display = $('#cl').value === 'c' ? '' : 'none';
+    const lab = $$('[name=kr]')[1].parentElement; lab.lastChild.textContent = w ? ' Automatically when the window closes' : ' Automatically when the test window ends';
+    if (w) { const [o, c] = win(); const du = +$('#du').value || 180; $('#wsum').innerHTML = isNaN(o) || isNaN(c) ? '' : c <= o ? '<b style="color:var(--red)">The window must close after it opens.</b>'
+      : `Students can start any time from <b>${fmtW(o)}</b> to <b>${fmtW(c)}</b>. The test must be finished by the closing time, so to get the full ${du} minutes a student should start by <b>${fmtW(new Date(c.getTime() - du * 60000))}</b>. The paper unlocks by itself on their device; airplane mode and the leave-screen rules still apply.`; }
+  };
+  $$('[name=md]').forEach(r => r.onchange = sync); ['#od', '#ot', '#cl', '#cd2', '#ct', '#du'].forEach(q => $(q).addEventListener('input', sync)); $('#cl').onchange = sync; sync();
   $('#back').onclick = () => { W.step = 3; render(); };
   $('#pub').onclick = async () => {
-    const start = new Date(`${$('#dt').value}T${$('#tm').value}`);
-    const id = 'local-' + Date.now().toString(36);
-    const images = {}; for (const q of W.qs) images[q.n] = q.blob;
-    const pack = { id, title: $('#ti').value.trim() || 'Test', subtitle: `Theta Academy · Batch ${$('#ba').value.trim()} · ${start.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
-      duration: +$('#du').value || 180, maxMarks: W.qs.length * 4, startAt: start.toISOString(), lateMin: +$('#lt').value || 0, startCode: W.code,
-      keyRelease: $$('[name=kr]').find(r => r.checked).value, marking: { mcq: [4, -1], num: [4, -1] },
-      rules: { requireOffline: $('#ap').value === '1', maxLeaves: +$('#lv').value || 0, netGrace: 10 },
-      key: Object.fromEntries(W.qs.map(q => [q.n, W.key[q.n] ?? null])),
-      questions: W.qs.map(q => ({ n: q.n, sub: q.sub, sec: q.sec, type: q.type, img: 'q' + q.n, w: q.w, h: q.h, scale: q.scale })) };
-    await putTest({ id, pack, images, created: Date.now() });
-    syncIndex(await allTests());
-    W.step = 5; W.pubId = id; W.pack = pack; try { localStorage.setItem('cbt.teacher', '1'); } catch (e) { }
-render();
+    const msg = t => { $('#pm').innerHTML = t; };
+    const batches = [...new Set($$('#bts input:checked').map(i => i.value).concat($('#bx').value.trim() ? [$('#bx').value.trim().toUpperCase().replace(/\s+/g, '')] : []))];
+    if (!batches.length) return msg('<b style="color:var(--red)">Choose at least one batch.</b>');
+    const M = mode(); let start, close = null;
+    if (M === 'window') {
+      [start, close] = win();
+      if (isNaN(start) || isNaN(close)) return msg('<b style="color:var(--red)">Set when the window opens and closes.</b>');
+      if (close <= start) return msg('<b style="color:var(--red)">The window must close after it opens.</b>');
+      if (close.getTime() < Date.now()) return msg('<b style="color:var(--red)">This window has already closed.</b>');
+    } else {
+      start = new Date(`${$('#dt').value}T${$('#tm').value}`);
+      if (isNaN(start)) return msg('<b style="color:var(--red)">Set the date and start time.</b>');
+      if (start.getTime() + (+$('#lt').value || 0) * 60000 < Date.now() && !confirm('This start time is already over. Publish anyway?')) return;
+    }
+    if (!navigator.onLine) return msg('<b style="color:var(--red)">You are offline. Connect to the internet to publish.</b>');
+    $('#pub').disabled = true; $('#back').disabled = true; $('#pw').style.display = '';
+    try {
+      const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const questions = W.qs.map(q => ({ n: q.n, sub: q.sub, sec: q.sec, type: q.type, img: 'q' + q.n, w: q.w, h: q.h, scale: q.scale }));
+      const meta = { id, title: $('#ti').value.trim() || 'Test', subtitle: `Theta Academy · Batch ${batches.join(', ')} · ${M === 'window' ? 'open till ' + close.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : start.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+        batches, duration: +$('#du').value || 180, maxMarks: W.qs.length * 4, startAt: start.getTime(), lateMin: M === 'window' ? 0 : +$('#lt').value || 0, mode: M, closeAt: close ? close.getTime() : null,
+        keyRelease: $$('[name=kr]').find(r => r.checked).value, marking: { mcq: [4, -1], num: [4, -1] },
+        rules: { requireOffline: $('#ap').value === '1', maxLeaves: +$('#lv').value || 0, netGrace: 10 }, questions };
+      msg('Locking the paper with the start code…');
+      const images = {}; for (const q of W.qs) images[q.n] = q.blob;
+      const L = await lock({ questions }, images, W.code);
+      meta.salt = L.salt; meta.iv = L.iv; meta.bytes = L.cipher.length;
+      msg(`Uploading the locked paper (${(L.cipher.length / 1048576).toFixed(1)} MB)…`);
+      await FB.publishTest(meta, L.cipher, { key: Object.fromEntries(W.qs.map(q => [q.n, W.key[q.n] ?? null])), startCode: W.code }, (d, n) => { $('#pb').style.width = (100 * d / n) + '%'; });
+      W.step = 5; W.pack = Object.assign(meta, { startCode: W.code }); render();
+    } catch (e) { $('#pub').disabled = false; $('#back').disabled = false; msg(`<b style="color:var(--red)">Could not publish: ${esc(e.message)}</b>${e.code === 'permission-denied' ? ' — check that the Firestore rules are published and you are signed in with a teacher account.' : ''}`); }
   };
 }
 function published() {
-  const p = W.pack, d = new Date(p.startAt);
+  const p = W.pack;
   shell(`${steps(5)}<div class="card" style="text-align:center"><div style="font-size:46px">✅</div><h2>Published: ${esc(p.title)}</h2>
-    <p>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${p.duration} min · ${p.questions.length} questions</p>
-    <p class="note">Start code to read out in class</p><span class="code">${esc(p.startCode)}</span>
+    ${p.mode === 'window' ? `<p>Open from <b>${dt(p.startAt)} ${tm(p.startAt)}</b> to <b>${dt(p.closeAt)} ${tm(p.closeAt)}</b> · ${p.duration} min · ${p.questions.length} questions · Batch ${p.batches.map(esc).join(', ')}</p>
+    <p class="note">No start code to read out: the paper unlocks on students' devices when the window opens.</p>` : `<p>${new Date(p.startAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${tm(p.startAt)} · ${p.duration} min · ${p.questions.length} questions · Batch ${p.batches.map(esc).join(', ')}</p>
+    <p class="note">Start code to read out in class</p><span class="code">${esc(p.startCode)}</span>`}
     <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap"><button class="btn b big" id="run">Test run this paper</button><button class="btn big" id="all">Go to Tests</button><button class="btn big" id="another">Upload another</button></div>
-    <div class="info" style="text-align:left">Saved on this laptop. Once Firebase is connected, Publish uploads the locked paper so every approved student sees it in their app and calendar.</div></div>`);
-  $('#run').onclick = () => { location.href = `./?local=${encodeURIComponent(W.pubId)}&preview=1`; };
+    <div class="info" style="text-align:left">Students of Batch ${p.batches.map(esc).join(', ')} now see this test in their app and calendar (it appears the next time their app is online). ${p.mode === 'window' ? 'They can start any time until the window closes.' : `The paper downloads to their device from ${tm(p.startAt - 3600000)}.`}</div></div>`);
+  $('#run').onclick = () => { location.href = `./?t=${encodeURIComponent(p.id)}&preview=1`; };
   $('#all').onclick = () => { W = null; TAB = 'tests'; render(); };
   $('#another').onclick = () => { W = { step: 1 }; render(); };
 }
 
-/* ---------------- Results / Students ---------------- */
-async function resultsTab() {
-  const tests = await allTests(); const ids = new Set(tests.map(t => t.id));
-  let rows = []; try { rows = JSON.parse(localStorage.getItem('cbt.results') || '[]').filter(r => ids.has(r.id)); } catch (e) { }
-  shell(`<div class="card"><h2>Results</h2><p class="note">Test runs taken on this laptop. Students' results appear here, ranked, once Firebase is connected.</p>
-    ${rows.length ? `<table class="tl"><tr><th>Test</th><th>Candidate</th><th>Score</th><th>Physics</th><th>Chemistry</th><th>Maths</th><th>Attempted</th><th>Time</th><th>Warnings</th></tr>
-    ${rows.map(r => `<tr><td>${esc(r.title)}<div class="note">${new Date(r.date).toLocaleString()}</div></td><td>${esc(r.name || '—')}</td><td><b>${r.score ?? '—'}</b> / ${r.max}</td>
-      ${['p', 'c', 'm'].map(s => `<td>${r.bySub && r.bySub[s] ? r.bySub[s].marks : '—'}</td>`).join('')}<td>${r.attempted}</td><td>${Math.round(r.used / 60)} min</td>
-      <td>${r.leaves ? `<span class="pill bad">${r.leaves}</span>` : '0'}${r.reason === 'internet' || r.reason === 'left' ? '<div class="note" style="color:var(--red)">auto-submitted</div>' : ''}</td></tr>`).join('')}</table>`
-      : `<div class="empty">No results yet. Test-run a paper from the Tests tab.</div>`}</div>`);
+/* ---------------- scoring (same rules as the exam page) ---------------- */
+function correct(q, a, k) {
+  if (k == null) return null; const ks = String(k).toUpperCase();
+  if (ks === 'BONUS' || ks === 'DROP') return 'bonus';
+  if (a == null || a === '') return null;
+  const alts = ks.split(/\s*(?:\||,|\bOR\b)\s*/);
+  if (q.type === 'num') return alts.some(x => { const r = x.split(/\s*(?:TO|\.\.)\s*/); return r.length === 2 ? +a >= +r[0] - 1e-9 && +a <= +r[1] + 1e-9 : Math.abs(+a - +x) < 1e-9; });
+  return alts.includes(String(a));
 }
-function studentsTab() {
-  shell(`<div class="card"><h2>Students</h2>
-    <p>Students sign in with their Google account in the app. Each new sign-in shows up here as <span class="pill warn">Waiting</span>; press <b>Approve</b> once, and they can see your tests from then on.</p>
-    <table class="tl"><tr><th>Name</th><th>Email</th><th>Batch</th><th>Status</th><th>Mocks taken</th><th></th></tr><tr><td colspan="6" class="empty">Appears once Firebase sign-in is connected.</td></tr></table></div>`);
+async function scored(t) {
+  const [res, kd] = await Promise.all([FB.listResults(t.id), FB.teacherKey(t.id)]);
+  const key = kd.key || {}, mk = ty => (t.marking || {})[ty] || [4, -1];
+  const rows = res.map(r => {
+    let total = 0; const bySub = {}, cnt = { c: 0, w: 0 };
+    for (const q of t.questions) {
+      const a = (r.ans || {})[q.n], c = correct(q, a, key[q.n]); let m = 0;
+      if (c === 'bonus' || c === true) { m = mk(q.type)[0]; if (a != null && a !== '' || c === 'bonus') cnt.c++; } else if (a != null && a !== '' && c === false) { m = mk(q.type)[1]; cnt.w++; }
+      total += m; bySub[q.sub] = (bySub[q.sub] || 0) + m;
+    }
+    return Object.assign({}, r, { total, bySub, nc: cnt.c, nw: cnt.w, attempted: Object.values(r.ans || {}).filter(v => v != null && v !== '').length });
+  }).sort((a, b) => b.total - a.total || (a.used || 0) - (b.used || 0));
+  rows.forEach((r, i) => r.rank = i && r.total === rows[i - 1].total ? rows[i - 1].rank : i + 1);
+  return rows;
 }
 
-try { localStorage.setItem('cbt.teacher', '1'); } catch (e) { }
-render();
+/* ---------------- Results ---------------- */
+async function resultsTab() {
+  shell(busy('Loading results…'));
+  let tests; try { tests = await FB.listTests(); } catch (e) { return shell(fail(e)); }
+  if (!tests.length) return shell(`<div class="card"><h2>Results</h2><div class="empty">No tests yet.</div></div>`);
+  const t = tests.find(x => x.id === RES_T) || tests[0]; RES_T = t.id;
+  let rows, studs; try { [rows, studs] = await Promise.all([scored(t), FB.listStudents()]); } catch (e) { return shell(fail(e)); }
+  const done = new Set(rows.map(r => r.uid));
+  const missing = studs.filter(s => s.batch && t.batches.includes(s.batch) && !s.blocked && !done.has(s.uid));
+  const subs = [...new Set(t.questions.map(q => q.sub))];
+  const avg = rows.length ? (rows.reduce((a, r) => a + r.total, 0) / rows.length).toFixed(1) : '—';
+  shell(`<div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Results</h2>
+      <select id="ts" style="font-size:14px;padding:6px 8px">${tests.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(x.title)} · ${dt(x.startAt)}</option>`).join('')}</select>
+      <span style="margin-left:auto"></span><button class="btn" id="rf">Refresh</button><button class="btn b" id="csv" ${rows.length ? '' : 'disabled'}>Download CSV</button></div>
+    <div class="sumrow"><div><b>${rows.length}</b>submitted</div><div><b>${missing.length}</b>not submitted yet</div><div><b>${avg}</b>average / ${t.maxMarks}</div><div><b>${rows.length ? rows[0].total : '—'}</b>top score</div>
+      <div><b>${rows.filter(r => r.reason === 'internet' || r.reason === 'left').length}</b>auto-submitted</div><div><b>${t.keyReleased ? 'Released' : 'Hidden'}</b>answer key</div></div>
+    ${rows.length ? `<table class="tl"><tr><th>Rank</th><th>Student</th><th>Batch</th><th>Score</th>${subs.map(s => `<th>${SUBN[s]}</th>`).join('')}<th>Correct / wrong</th><th>Time used</th><th>Warnings</th><th>Submitted</th><th></th></tr>
+    ${rows.map((r, i) => `<tr><td><b>${r.rank}</b></td><td><b>${esc(r.name)}</b><div class="note">${r.roll ? 'Roll ' + esc(r.roll) : ''}</div></td><td>${esc(r.batch || '')}</td><td><b>${r.total}</b> / ${t.maxMarks}</td>
+      ${subs.map(s => `<td>${r.bySub[s] ?? 0}</td>`).join('')}<td>${r.nc} / ${r.nw}<div class="note">${r.attempted} attempted</div></td><td>${Math.round((r.used || 0) / 60)} min</td>
+      <td>${r.leaves ? `<span class="pill bad">${r.leaves}</span>` : '0'}${r.reason === 'internet' ? '<div class="note" style="color:var(--red)">auto-submitted: internet on</div>' : r.reason === 'left' ? '<div class="note" style="color:var(--red)">auto-submitted: left the screen</div>' : r.reason === 'time' ? '<div class="note">time over</div>' : ''}</td>
+      <td class="note">${r.submitted ? new Date(r.submitted).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</td>
+      <td><button class="btn" data-log="${i}">Log</button> <button class="btn" data-rt="${i}">Allow retake</button></td></tr>`).join('')}</table>` : '<div class="empty">No submissions yet. Answers arrive when each student\'s device is back online after the test.</div>'}
+    ${missing.length ? `<h3 style="margin-top:18px">Not submitted yet (${missing.length})</h3><p class="note">${missing.map(s => esc(s.name) + (s.roll ? ` (${esc(s.roll)})` : '')).join(' · ')}</p>` : ''}</div>`);
+  $('#ts').onchange = e => { RES_T = e.target.value; render(); };
+  $('#rf').onclick = render;
+  $$('[data-log]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.log]; const d = document.createElement('div'); d.className = 'ov zoomov';
+    d.innerHTML = `<div class="dlg" style="max-width:640px"><h2>${esc(r.name)} — test log</h2><p class="note">${esc(r.device || '')}</p><ul class="vlog" style="max-height:60vh;overflow:auto">${(r.log || []).map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul><div class="acts"><button class="btn b">Close</button></div></div>`;
+    d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); }; document.body.appendChild(d); });
+  $$('[data-rt]').forEach(b => b.onclick = async () => { const r = rows[+b.dataset.rt]; if (!confirm(`Delete ${r.name}'s submission so they can take "${t.title}" again? Their answers are lost.`)) return; await FB.deleteResult(t.id, r.uid); render(); });
+  $('#csv').onclick = () => {
+    const head = ['Rank', 'Name', 'Roll', 'Batch', 'Email', 'Score', ...subs.map(s => SUBN[s]), 'Correct', 'Wrong', 'Attempted', 'Minutes used', 'Warnings', 'How submitted', 'Submitted at'];
+    const lines = [head].concat(rows.map(r => [r.rank, r.name, r.roll || '', r.batch || '', r.email || '', r.total, ...subs.map(s => r.bySub[s] ?? 0), r.nc, r.nw, r.attempted, Math.round((r.used || 0) / 60), r.leaves || 0, r.reason || '', r.submitted ? new Date(r.submitted).toLocaleString() : '']));
+    const csv = lines.map(l => l.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = t.title.replace(/[^\w-]+/g, '_') + '_results.csv'; a.click();
+  };
+}
+
+/* ---------------- Students & batch codes ---------------- */
+async function studentsTab() {
+  shell(busy('Loading students…'));
+  let codes, studs; try { [codes, studs] = await Promise.all([FB.listCodes(), FB.listStudents()]); } catch (e) { return shell(fail(e)); }
+  const batches = [...new Set(codes.map(c => c.batch).concat(studs.map(s => s.batch).filter(Boolean)))].sort();
+  const shown = studs.filter(s => ST_F === 'all' ? true : ST_F === 'none' ? !s.batch : s.batch === ST_F).sort((a, b) => (a.batch || 'zz').localeCompare(b.batch || 'zz') || String(a.roll).localeCompare(String(b.roll), undefined, { numeric: true }) || a.name.localeCompare(b.name));
+  shell(`<div class="card"><h2>Batch join codes</h2>
+    <p class="note">A student types the code once in their profile and joins that batch. Turn a code off to stop new students joining with it (students already in stay).</p>
+    ${codes.length ? `<table class="tl"><tr><th>Code</th><th>Batch</th><th>Students</th><th>Status</th><th></th></tr>${codes.map(c => `<tr><td><b style="font:800 17px ui-monospace,monospace;letter-spacing:2px;color:var(--blue)">${esc(c.code)}</b></td><td>${esc(c.batch)}</td>
+      <td>${studs.filter(s => s.code === c.code).length}</td><td>${c.active ? '<span class="pill ok">On</span>' : '<span class="pill">Off</span>'}</td><td><button class="btn" data-ca="${esc(c.code)}" data-on="${c.active ? 0 : 1}">${c.active ? 'Turn off' : 'Turn on'}</button></td></tr>`).join('')}</table>` : '<div class="empty">No codes yet.</div>'}
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><label class="note">Batch <input id="nb" placeholder="e.g. B3" style="width:90px;margin-left:6px"></label><button class="btn b" id="mk">Make a join code</button><span class="note" id="mm"></span></div></div>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Students (${studs.length})</h2><span style="margin-left:auto"></span>
+    ${[['all', 'All'], ...batches.map(b => [b, 'Batch ' + b]), ['none', 'Not in a batch']].map(([k, l]) => `<button class="btn ${ST_F === k ? 'b' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('')}</div>
+    ${shown.length ? `<table class="tl" style="margin-top:12px"><tr><th>Name</th><th>Roll</th><th>Batch</th><th>Phone</th><th>School</th><th>Email</th><th>Joined</th><th>Status</th><th></th></tr>
+    ${shown.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.roll || '—')}</td><td>${esc(s.batch || '—')}</td><td>${esc(s.phone || '')}</td><td>${esc(s.school || '')}</td><td class="note">${esc(s.email)}</td>
+      <td class="note">${s.created ? new Date(s.created).toLocaleDateString() : ''}</td><td>${s.blocked ? '<span class="pill bad">Removed</span>' : s.batch ? '<span class="pill ok">Active</span>' : '<span class="pill">App only</span>'}</td>
+      <td>${s.batch || s.blocked ? `<button class="btn" data-bl="${s.uid}" data-on="${s.blocked ? 0 : 1}">${s.blocked ? 'Restore' : 'Remove'}</button>` : ''}</td></tr>`).join('')}</table>` : '<div class="empty" style="margin-top:12px">Nobody here yet. Students appear after they sign in to the app and save their profile.</div>'}</div>`);
+  $('#mk').onclick = async () => { const b = $('#nb').value.trim(); if (!b) { $('#mm').textContent = 'Type the batch name first.'; return; } $('#mk').disabled = true; try { const c = await FB.createCode(b); $('#mm').innerHTML = `New code <b>${esc(c)}</b> for Batch ${esc(b.toUpperCase())}`; setTimeout(render, 900); } catch (e) { $('#mm').textContent = 'Could not make the code: ' + e.message; $('#mk').disabled = false; } };
+  $$('[data-ca]').forEach(b => b.onclick = async () => { await FB.setCodeActive(b.dataset.ca, b.dataset.on === '1'); render(); });
+  $$('[data-f]').forEach(b => b.onclick = () => { ST_F = b.dataset.f; render(); });
+  $$('[data-bl]').forEach(b => b.onclick = async () => { const on = b.dataset.on === '1'; if (on && !confirm('Remove this student from their batch? They stop seeing your tests.')) return; await FB.setBlocked(b.dataset.bl, on); render(); });
+}
+
+boot();
