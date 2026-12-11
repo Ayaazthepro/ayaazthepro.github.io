@@ -3423,6 +3423,7 @@ VIEWS.home = {
         <div class="row" style="margin-top:16px"><a class="btn sm" href="#/settings">Change date</a><a class="btn sm" href="#/calendar">${IC.cal}Calendar</a></div>
         <div class="stripe"></div>
       </div>
+      ${cbtCard(st)}
       <div class="gl" ${st('margin-top:12px')}><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="font:900 italic 40px/0.8 var(--race);color:var(--teal);opacity:.5">“</div><div><div class="kicker" style="color:var(--txt3)">${q[1]}</div><div style="font-weight:650;font-size:16px;margin-top:4px">${q[0]}</div></div></div></div>
       <div class="grid g3" ${st('margin-top:12px')}>
         <div class="gl stat"><b data-count="${all.att}">0</b><span>of ${tot.toLocaleString()} solved</span></div>
@@ -3740,6 +3741,19 @@ function applyTheta(mb, name) {
   else { mb.subs = ['p', 'c', 'm']; mb.ch = { p: [], c: [], m: [] }; mb.n = 75; mb.min = 180; mb.jee = true; }
   mb.title = `${name} practice`; mb.preset = 'theta';
 }
+
+/* ---- Theta Academy CBT (separate NTA-style exam page at ./cbt/) ---- */
+const CBT_TESTS = [{ id: 'theta-fm1-demo', title: 'FM-1 · JEE Main 2026 (21 Jan, Shift 1)', sub: 'Full syllabus · 75 Q · 3 h · demo', pack: 'packs/fm1/pack.json' }];
+function cbtCard(st) {
+  const rows = CBT_TESTS.map(t => {
+    let a = null; try { a = JSON.parse(localStorage.getItem('cbt.att.' + t.id) || 'null'); } catch (e) { }
+    const href = `./cbt/?pack=${encodeURIComponent(t.pack)}`;
+    const state = a && a.submitted ? (a.result ? `<span class="tag">${a.result.total}/300</span>` : '<span class="tag">Submitted</span>') : a && a.started ? '<span class="tag bad">IN PROGRESS</span>' : '';
+    const btn = a && a.submitted ? 'View analysis' : a && a.started ? 'Resume' : 'Start';
+    return `<a class="row" href="${href}" style="color:inherit;text-decoration:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)"><div style="min-width:0"><b>${esc(t.title)}</b><div class="small muted">${esc(t.sub)}</div></div><span class="sp"></span>${state}<span class="btn sm pri">${btn}</span></a>`;
+  }).join('');
+  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div></div>${rows}</div>`;
+}
 VIEWS.mock = {
   nav: 'mock',
   async render(args, q) {
@@ -3756,6 +3770,7 @@ VIEWS.mock = {
     return `${appbar('Mock test', 'Build your own paper, or start from a preset')}
     <div class="page st">
       ${ST.cur && ST.mocks[ST.cur] && !ST.mocks[ST.cur].done ? `<div class="gl tap" ${st('margin-top:14px;border-color:rgba(255,77,94,.5)')} data-a="resumemock"><div class="row"><span class="tag ${ST.mocks[ST.cur].paused ? '' : 'bad'}">${ST.mocks[ST.cur].paused ? 'PAUSED' : 'LIVE'}</span><b>${esc(ST.mocks[ST.cur].title)}</b><span class="small dim">${mmss(mockLeft(ST.mocks[ST.cur]))} left</span><span class="sp"></span><button class="btn sm ghost" data-a="mockpdf" data-id="${ST.cur}">${IC.dl}PDF</button><span class="btn sm pri">Resume</span></div></div>` : ''}
+      ${cbtCard(st)}
       <div class="sec" ${st()}>Presets</div>
       <div class="hscroll" ${st()}>${PRESETS.map(p => `<button class="gl tap coll ${mb.preset === p.k ? 'on' : ''}" data-a="preset" data-k="${p.k}" style="text-align:left;color:inherit"><div class="kicker">${p.sub}</div><b style="font-size:18px">${p.label}</b></button>`).join('')}${th ? `<button class="gl tap coll ${mb.preset === 'theta' ? 'on' : ''}" data-a="theta" data-k="${esc(th[0])}" style="text-align:left;color:inherit;border-color:rgba(167,139,250,.45)"><div class="kicker" style="color:var(--mark)">Theta · ${fmtD(th[1])}</div><b style="font-size:18px">${esc(th[0])} syllabus</b></button>` : ''}</div>
       <div class="sec" ${st()}>1 · Subjects</div>
