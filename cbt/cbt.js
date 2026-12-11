@@ -18,7 +18,16 @@ const loadAtt = () => { try { return JSON.parse(localStorage.getItem(LSK(PACK.id
 const log = (type, detail, bad = false) => { ATT.log.push({ t: Date.now(), type, detail, bad }); save(); };
 
 /* ---------- loading the pack into the device cache ---------- */
+let LOCALIMG = null;
 async function getPack() {
+  if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
+    const { getTest } = await import('./store.js?v=3860a0eb');
+    const rec = await getTest(QS.get('local'));
+    if (!rec) throw new Error('This test is not saved on this device.');
+    PACK = rec.pack; LOCALIMG = rec.images;
+    if (QS.get('preview')) { PACK.preview = true; PACK.demo = true; }
+    return;
+  }
   const src = QS.get('pack') || 'packs/fm1/pack.json';
   BASE = new URL(src, location.href).href.replace(/[^/]*$/, '');
   const cache = 'caches' in window ? await caches.open('cbt-pack') : null;
@@ -29,6 +38,7 @@ async function getPack() {
   PACK = await res.json();
 }
 async function getImages(onp) {
+  if (LOCALIMG) { let d = 0; for (const q of PACK.questions) { IMG[q.n] = URL.createObjectURL(LOCALIMG[q.n]); onp && onp(++d, PACK.questions.length); } return; }
   const cache = 'caches' in window ? await caches.open('cbt-pack') : null;
   let done = 0;
   await Promise.all(PACK.questions.map(async q => {
@@ -56,6 +66,22 @@ const reqFS = () => { const e = document.documentElement; try { const p = (e.req
 const exitFS = () => { try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { } };
 const rules = () => Object.assign({ requireOffline: true, maxLeaves: 3, netGrace: 10 }, PACK.rules || {});
 const marking = t => (PACK.marking || {})[t] || [4, -1];
+
+/* test window: the start time the teacher set, and how late a student may still start */
+function window_() {
+  if (!PACK.startAt || PACK.preview) return { open: true };
+  const st = new Date(PACK.startAt).getTime(), now = Date.now(), late = (PACK.lateMin || 0) * 60000;
+  if (now < st) return { open: false, msg: `The test opens at ${new Date(st).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — in ${fmt((st - now) / 1000)}. You can download the paper now.` };
+  if (now > st + late) return { open: false, msg: 'The time to start this test is over. Ask your teacher.' };
+  return { open: true };
+}
+function keyAvail() {
+  if (!PACK.key) return false;
+  if (PACK.preview || !PACK.keyRelease || PACK.keyRelease === 'instant') return true;
+  try { if (localStorage.getItem('cbt.rel.' + PACK.id) === '1') return true; } catch (e) { }
+  if (PACK.keyRelease === 'end' && PACK.startAt) return Date.now() > new Date(PACK.startAt).getTime() + ((PACK.lateMin || 0) + PACK.duration) * 60000;
+  return false;
+}
 
 /* ================= screens ================= */
 async function boot() {
@@ -125,10 +151,10 @@ async function readyScreen(name) {
       <div id="r-fs"><span class="${FS_OK ? 'ok' : 'note'}">${FS_OK ? '✓' : '–'}</span> ${FS_OK ? 'The test opens in full screen when you start.' : 'This device cannot lock full screen; leaving the test page is still detected.'}</div>
     </div>
     <div class="prog"><i id="pbar"></i></div>
-    ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193"></div>` : ''}
+    ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(PACK.startCode)}</b></span>` : ''}</div>` : ''}
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <button class="btn g big" id="start" disabled>Start the test</button>
-      ${PACK.demo && R.requireOffline ? `<button class="link" id="skipnet">Demo only: start without airplane mode</button>` : ''}
+      ${PACK.demo && R.requireOffline ? `<button class="link" id="skipnet">${PACK.preview ? 'Teacher test run' : 'Demo only'}: start without airplane mode</button>` : ''}
     </div>
     <p class="note" id="why" style="margin-top:8px"></p></div></div>`;
   let dl = false, skipNet = false;
@@ -139,9 +165,10 @@ async function readyScreen(name) {
     $('#r-net').innerHTML = need
       ? (off ? `<span class="ok">✓</span> Airplane mode is on (no internet).` : `<span class="no">✗</span> Internet is on. <b>Turn on airplane mode</b> (phone) or <b>switch off Wi-Fi</b> (laptop) after the paper finishes downloading.`)
       : `<span class="note">–</span> Internet check skipped (demo).`;
-    const ok = dl && (!need || off);
+    const W = window_();
+    const ok = dl && (!need || off) && W.open;
     $('#start').disabled = !ok;
-    $('#why').textContent = !dl ? 'Wait for the paper to finish downloading.' : (need && !off) ? 'The Start button turns on when the internet is off.' : '';
+    $('#why').textContent = !W.open ? W.msg : !dl ? 'Wait for the paper to finish downloading.' : (need && !off) ? 'The Start button turns on when the internet is off.' : '';
   };
   window.addEventListener('online', upd); window.addEventListener('offline', upd);
   const poll = setInterval(upd, 1000);
@@ -161,7 +188,8 @@ async function readyScreen(name) {
     stopUpd();
     await reqFS();
     const now = Date.now();
-    ATT = { id: PACK.id, name, started: now, endAt: now + PACK.duration * 60000, ans: {}, mark: {}, vis: {}, time: {}, log: [], leaves: 0, netGuard: R.requireOffline && !skipNet, cur: 0, submitted: false, device: navigator.userAgent };
+    const hardEnd = PACK.startAt && !PACK.preview ? new Date(PACK.startAt).getTime() + ((PACK.lateMin || 0) + PACK.duration) * 60000 : Infinity;
+    ATT = { id: PACK.id, name, started: now, endAt: Math.min(now + PACK.duration * 60000, hardEnd), ans: {}, mark: {}, vis: {}, time: {}, log: [], leaves: 0, netGuard: R.requireOffline && !skipNet, cur: 0, submitted: false, device: navigator.userAgent };
     log('start', `Test started${ATT.netGuard ? ' with airplane mode on' : ' (internet check skipped)'}`);
     examScreen();
   };
@@ -396,7 +424,7 @@ function submit(reason) {
   clearInterval(TICK); if (NET) clearInterval(NET);
   ATT.submitted = Date.now(); ATT.reason = reason; ATT.used = Math.min(PACK.duration * 60, (ATT.submitted - ATT.started) / 1000);
   log('submit', REASON[reason] || reason, reason === 'internet' || reason === 'left');
-  ATT.result = evaluate();
+  ATT.result = keyAvail() ? evaluate() : null;
   save(); keepResult();
   document.body.classList.remove('exam'); closeOverlay(); exitFS();
   showResult(true);
@@ -428,13 +456,14 @@ function keepResult() {
     const L = JSON.parse(localStorage.getItem('cbt.results') || '[]').filter(x => x.id !== PACK.id);
     const R = ATT.result;
     const bySub = {}; for (const s of subjects()) { const qs = PACK.questions.filter(q => q.sub === s); bySub[s] = R ? { marks: qs.reduce((a, q) => a + R.per[q.n].m, 0), c: qs.filter(q => R.per[q.n].res === 'c').length, w: qs.filter(q => R.per[q.n].res === 'w').length, u: qs.filter(q => R.per[q.n].res === 'u').length } : null; }
-    L.push({ id: PACK.id, title: PACK.title, date: new Date(ATT.started).toISOString(), score: R ? R.total : null, max: PACK.maxMarks || PACK.questions.length * 4, attempted: Object.keys(ATT.ans).length, used: ATT.used, reason: ATT.reason, leaves: ATT.leaves, bySub });
+    L.push({ id: PACK.id, title: PACK.title, name: ATT.name, date: new Date(ATT.started).toISOString(), score: R ? R.total : null, max: PACK.maxMarks || PACK.questions.length * 4, attempted: Object.keys(ATT.ans).length, used: ATT.used, reason: ATT.reason, leaves: ATT.leaves, bySub });
     localStorage.setItem('cbt.results', JSON.stringify(L));
   } catch (e) { }
 }
 
 function showResult(fresh) {
   document.body.classList.remove('exam');
+  if (!ATT.result && keyAvail()) { ATT.result = evaluate(); save(); keepResult(); }
   const R = ATT.result, n = PACK.questions.length, subs = subjects();
   const attempted = Object.keys(ATT.ans).filter(k => ATT.ans[k] != null && ATT.ans[k] !== '').length;
   const bad = ATT.reason === 'internet' || ATT.reason === 'left';
@@ -470,7 +499,7 @@ function showResult(fresh) {
   html += `<div class="card"><h2>Test log</h2><ul class="vlog">${ATT.log.map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul>
     <p class="note">Warnings: ${ATT.leaves}. This log goes to your teacher with your responses.</p></div>
     <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><a class="btn b big" href="../#/home" style="text-decoration:none">Back to the app</a>
-    ${PACK.demo ? `<button class="btn big" id="again">Take this demo again</button>` : ''}</div></div>`;
+    ${PACK.demo ? `<button class="btn big" id="again">${PACK.preview ? 'Test-run again' : 'Take this demo again'}</button>` : ''}${PACK.preview ? `<a class="btn big" href="teacher.html" style="text-decoration:none">Back to Teacher Desk</a>` : ''}</div></div>`;
   APP.innerHTML = html;
   if (R) $$('.chip[data-n]').forEach(b => b.onclick = () => review(+b.dataset.n));
   if ($('#again')) $('#again').onclick = () => { localStorage.removeItem(LSK(PACK.id)); location.reload(); };

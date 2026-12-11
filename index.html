@@ -3745,14 +3745,16 @@ function applyTheta(mb, name) {
 /* ---- Theta Academy CBT (separate NTA-style exam page at ./cbt/) ---- */
 const CBT_TESTS = [{ id: 'theta-fm1-demo', title: 'FM-1 · JEE Main 2026 (21 Jan, Shift 1)', sub: 'Full syllabus · 75 Q · 3 h · demo', pack: 'packs/fm1/pack.json' }];
 function cbtCard(st) {
-  const rows = CBT_TESTS.map(t => {
+  let loc = []; try { loc = JSON.parse(localStorage.getItem('cbt.local') || '[]').map(t => ({ id: t.id, title: t.title, sub: t.sub || '', local: true })); } catch (e) { }
+  const teacher = (() => { try { return localStorage.getItem('cbt.teacher') === '1'; } catch (e) { return false; } })();
+  const rows = loc.concat(CBT_TESTS).map(t => {
     let a = null; try { a = JSON.parse(localStorage.getItem('cbt.att.' + t.id) || 'null'); } catch (e) { }
-    const href = `./cbt/?pack=${encodeURIComponent(t.pack)}`;
+    const href = t.local ? `./cbt/?local=${encodeURIComponent(t.id)}` : `./cbt/?pack=${encodeURIComponent(t.pack)}`;
     const state = a && a.submitted ? (a.result ? `<span class="tag">${a.result.total}/300</span>` : '<span class="tag">Submitted</span>') : a && a.started ? '<span class="tag bad">IN PROGRESS</span>' : '';
     const btn = a && a.submitted ? 'View analysis' : a && a.started ? 'Resume' : 'Start';
     return `<a class="row" href="${href}" style="color:inherit;text-decoration:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)"><div style="min-width:0"><b>${esc(t.title)}</b><div class="small muted">${esc(t.sub)}</div></div><span class="sp"></span>${state}<span class="btn sm pri">${btn}</span></a>`;
   }).join('');
-  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div></div>${rows}</div>`;
+  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${rows}</div>`;
 }
 VIEWS.mock = {
   nav: 'mock',
