@@ -617,6 +617,11 @@ body.gated #shell, body.gated #tabbar { display: none !important; }
 .thup > summary::marker { content: ''; }
 .thup[open] .thchev { transform: rotate(180deg); }
 .thup > summary:active .thchev { background: rgba(167, 139, 250, .12); }
+.psd > summary::-webkit-details-marker { display: none; }
+.psd > summary::marker { content: ''; }
+.psd[open] .thchev { transform: rotate(180deg); }
+.psbanner > svg { width: 24px; height: 24px; flex: 0 0 auto; color: var(--mark); }
+.psbanner > svg:last-child { color: var(--dim, #8aa); width: 20px; height: 20px; }
 
 /* ===== Study section ===== */
 .stabs { margin-top: 10px; }
@@ -3339,7 +3344,7 @@ function putScroll(s) {
 A.saveScroll = saveScroll; A.putScroll = putScroll;
 window.addEventListener('scroll', () => { clearTimeout(A._scT); A._scT = setTimeout(saveScroll, 120); }, { passive: true });
 function parseHash() { const h = location.hash || '#/home'; if (!h.startsWith('#/')) return { planner: h.slice(1) }; const [path, qs] = h.slice(2).split('?'); const parts = path.split('/').filter(Boolean); const q = {}; (qs || '').split('&').filter(Boolean).forEach(kv => { const [k, v] = kv.split('='); q[decodeURIComponent(k)] = decodeURIComponent(v || ''); }); return { name: parts[0] || 'home', args: parts.slice(1), q }; }
-const DEPTH = { home: 0, practice: 1, mock: 1, calendar: 1, stats: 1, list: 1, settings: 1, chapter: 2, q: 3, cbt: 3, result: 2, review: 3, planner: 1 };
+const DEPTH = { home: 0, practice: 1, mock: 1, calendar: 1, stats: 1, list: 1, settings: 1, chapter: 2, pyqset: 2, q: 3, cbt: 3, result: 2, review: 3, planner: 1 };
 async function go() {
   saveScroll(); const key = entryKey(); curKey = null;
   { const nm = h => (h || '').split('?')[0].split('/').slice(0, 2).join('/'); if (curHash && nm(curHash) !== nm(location.hash)) A._cameFrom = curHash; }   // the page we came from (stepping between questions does not count)
@@ -3538,6 +3543,7 @@ VIEWS.practice = {
         <div class="gl stat"><b style="color:var(--ok)" data-count="${all.ok}">0</b><span>correct</span></div>
         <div class="gl stat"><b data-count="${all.acc}" data-suf="%">0</b><span>accuracy</span></div>
       </div>
+      <a class="gl tap psbanner" href="#/pyqset" ${st('margin-top:14px;display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:rgba(167,139,250,.45)')}>${IC.flag}<div style="flex:1;min-width:0"><b>PYQ set — mix chapters</b><div class="small muted">Pick several chapters, how many PYQs and which years. Questions are shared out by weightage, shuffled, and practised without a mock.</div></div>${IC.next}</a>
       <div class="sec" ${st()}>Collections</div>
       <div class="hscroll" ${st()}>${cs.map(c => { const qs = b.q.filter(c.test); const dn = qs.filter(q => status(q.id)).length; return `<div class="gl tap coll ${c.key === ck ? 'on' : ''}" data-a="coll" data-s="${s}" data-k="${c.key}"><div class="kicker">${c.kick}</div><b>${esc(c.label)}</b><div class="small muted">${qs.length} Qs · ${dn} done</div><div style="margin-top:8px">${bar(pct(dn, qs.length))}</div></div>`; }).join('')}</div>
       <div class="sec" ${st()}>Weak chapter detector</div>
@@ -3607,6 +3613,93 @@ ACT.pfchk = el => { A.pf[el.dataset.k].hide = el.checked; redraw(); };
 ACT.star = (el, e) => { e.stopPropagation(); const id = el.dataset.id; if (ST.bm[id]) delete ST.bm[id]; else ST.bm[id] = Date.now(); save(); el.classList.toggle('on', !!ST.bm[id]); el.innerHTML = ST.bm[id] ? IC.starf : IC.star; A.buzz(10); el.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.34,1.56,.64,1)' }); };
 ACT.openq = el => { A.nav('#/q/' + el.dataset.id); };
 ACT.startprac = () => { const c = A.ctx; if (!c || !c.ids.length) return; const first = c.ids.find(id => !status(id)) || c.ids[0]; A.nav('#/q/' + first); };
+
+/* ---------- PYQ set builder: several chapters → number of questions → years; PYQs split by chapter weightage, shuffled, solved in the practice player ---------- */
+function psState() {
+  ST.set.ps = ST.set.ps || {}; const s = ST.set.ps;
+  if (!s.subs) Object.assign(s, { subs: [ST.set.sub || 'p'], ch: { p: [], c: [], m: [] }, n: 20, years: [], unatt: true, type: 'any' });
+  ['p', 'c', 'm'].forEach(k => { if (!s.ch[k]) s.ch[k] = []; }); return s;
+}
+const psYears = () => [...new Set(SUBS.flatMap(s => (BANK[s] ? BANK[s].q : []).filter(q => q.k === 'pyq' && q.y).map(q => q.y)))].sort((a, b) => b - a);
+function psPool(ps, s, ci) {
+  const b = BANK[s]; if (!b) return []; const ys = ps.years.length ? new Set(ps.years) : null;
+  return b.byCh[ci].filter(q => q.k === 'pyq' && hasKey(q) && !q.rm && (!ys || ys.has(q.y)) && (ps.type === 'any' || (ps.type === 'mcq' ? q.t === 'mcq' : q.t !== 'mcq')));
+}
+/* split N over the chapters in proportion to how many PYQs each chapter has in the chosen years (= how often JEE asks it) */
+function psAlloc(ps) {
+  const L = []; ps.subs.forEach(s => (ps.ch[s] || []).forEach(ci => { const pool = psPool(ps, s, ci); if (pool.length) L.push({ s, ci, pool, n: 0 }); }));
+  const tot = L.reduce((a, x) => a + x.pool.length, 0); const N = Math.min(ps.n, tot); if (!N) return { L, N: 0, tot };
+  let left = N;
+  if (N >= L.length) L.forEach(x => { x.n = 1; left--; });                                // every chosen chapter gets at least one
+  while (left > 0) {
+    const open = L.filter(x => x.n < x.pool.length); if (!open.length) break;
+    const W = open.reduce((a, x) => a + x.pool.length, 0);
+    const want = open.map(x => ({ x, f: left * x.pool.length / W }));
+    let given = 0; want.forEach(w => { const k = Math.min(Math.floor(w.f), w.x.pool.length - w.x.n); w.x.n += k; given += k; w.r = w.f - Math.floor(w.f); });
+    left -= given;
+    if (left > 0) { want.sort((a, b) => b.r - a.r || b.x.pool.length - a.x.pool.length); for (const w of want) { if (!left) break; if (w.x.n < w.x.pool.length) { w.x.n++; left--; } } }
+  }
+  return { L, N, tot };
+}
+function psBuild(ps) {
+  const { L } = psAlloc(ps); const out = [];
+  L.forEach(x => { let p = shuffle(x.pool); if (ps.unatt) p.sort((a, b) => (status(a.id) ? 1 : 0) - (status(b.id) ? 1 : 0)); out.push(...p.slice(0, x.n)); });
+  return shuffle(out).map(q => q.id);
+}
+VIEWS.pyqset = {
+  nav: 'practice',
+  async render(args, qs) {
+    await loadAll(); const ps = psState(); const TH = A.TH || {};
+    if (qs && qs.t && TH[qs.t] && A._psFrom !== qs.t) {                                       // opened from an upcoming Theta test: its chapters, pre-selected
+      const syl = TH[qs.t]; ps.subs = Object.keys(syl); ps.ch = { p: [], c: [], m: [] }; Object.entries(syl).forEach(([s, arr]) => { ps.ch[s] = arr.map(x => x - 1).filter(i => BANK[s] && BANK[s].chapters[i]); });
+      ps.n = /ADV/.test(qs.t) ? 30 : 40; A._psFrom = qs.t; A._psOpen = {}; ps.title = `${qs.t} syllabus`; save();
+    } else if (!qs || !qs.t) { A._psFrom = null; if (ps.title && !/^PYQ set/.test(ps.title)) ps.title = null; }
+    const yrs = psYears(); const { L, N, tot } = psAlloc(ps); const nch = L.length;
+    let k = 0; const st = (css = '') => `style="--i:${k++};${css}"`;
+    const subOn = s => ps.subs.includes(s);
+    const chips = s => BANK[s].chapters.map((c, ci) => { const n = psPool(ps, s, ci).length; return n ? `<button class="chip ${ps.ch[s].includes(ci) ? 'on' : ''}" data-a="psch" data-s="${s}" data-c="${ci}">${ps.ch[s].includes(ci) ? '✓ ' : ''}${esc(c.n)} <span class="c">${n}</span></button>` : ''; }).join('');
+    const top = L.slice().sort((a, b) => b.n - a.n); const mx = Math.max(1, ...top.map(x => x.n));
+    return `${appbar('PYQ set', ps.title ? esc(ps.title) + ' · pick, then practise' : 'Chapters → number → years · mixed by weightage', backBtn)}
+    <div class="page">
+      ${ps.title ? `<div class="gl flat small" ${st('margin-top:14px;border-color:rgba(167,139,250,.45)')}><b style="color:var(--mark)">${esc(ps.title)}</b> — its chapters are selected below. Add or remove any, then choose how many PYQs.</div>` : ''}
+      <div class="sec" ${st()}>1 · Chapters <span class="tiny dim" style="letter-spacing:0;text-transform:none;font-weight:500">${nch ? nch + ' selected' : 'pick one or more, from any subject'}</span></div>
+      <div class="chips" ${st()}>${SUBS.map(s => `<button class="chip ${subOn(s) ? 'on' : ''}" data-a="pssub" data-s="${s}"><span class="dot" style="color:${SUBJ[s].col}"></span>${SUBJ[s].name}</button>`).join('')}</div>
+      ${ps.subs.map(s => { const open = A._psOpen && A._psOpen[s] != null ? A._psOpen[s] : !ps.ch[s].length; const names = ps.ch[s].slice().sort((a, b) => a - b).map(ci => BANK[s].chapters[ci].n);
+        return `<details class="gl flat sub-${s} psd" ${open ? 'open' : ''} ${st('margin-top:10px')}><summary data-a="pstog" data-s="${s}" style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px"><span class="dot" style="color:var(--sub)"></span><div style="flex:1;min-width:0"><b>${SUBJ[s].name}</b> <span class="small muted">· ${ps.ch[s].length} chosen</span>${names.length ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(names.join(', '))}</div>` : ''}</div><span class="thchev" style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--edge);transition:transform .2s"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div class="row" style="margin:12px 0 10px"><span class="small muted">Tap chapters to add or remove</span><span class="sp"></span><button class="btn sm ghost" data-a="psall" data-s="${s}">Select all</button><button class="btn sm ghost" data-a="psclr" data-s="${s}">Clear</button></div><div class="chips">${chips(s)}</div></details>`; }).join('')}
+      <div class="sec" ${st()}>2 · Number of PYQs</div>
+      <div class="gl flat" ${st()}><div class="chips">${[10, 20, 30, 40, 60].map(n => `<button class="chip ${ps.n === n ? 'on' : ''}" data-a="psn" data-v="${n}">${n}</button>`).join('')}
+        <label class="small muted" style="display:flex;align-items:center;gap:8px;margin-left:4px">Other <input class="inp num" style="width:84px" type="number" min="1" max="300" value="${ps.n}" data-ch="psnum"></label></div>
+        <div class="small muted" style="margin-top:8px">${tot ? `${tot.toLocaleString()} PYQs available in your selection${ps.n > tot ? ` — the set will have all ${tot}` : ''}` : 'Pick at least one chapter.'}</div></div>
+      <div class="sec" ${st()}>3 · Years</div>
+      <div class="chips" ${st()}><button class="chip ${!ps.years.length ? 'on' : ''}" data-a="psyall">All years</button><button class="chip" data-a="pylast" data-v="3">Last 3</button><button class="chip" data-a="pylast" data-v="5">Last 5</button>${yrs.map(y => `<button class="chip ${ps.years.includes(y) ? 'on' : ''}" data-a="psy" data-v="${y}">${y}</button>`).join('')}</div>
+      <div class="gl flat" ${st('margin-top:12px')}><div class="row">
+        <label class="small muted">Type <select class="inp" data-ch="pstype">${[['any', 'MCQ + numerical'], ['mcq', 'MCQ only'], ['num', 'Numerical only']].map(([v, l]) => `<option value="${v}" ${ps.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="chk"><input type="checkbox" data-ch="psunatt" ${ps.unatt ? 'checked' : ''}>Unsolved first</label></div></div>
+      ${N ? `<div class="sec" ${st()}>Weightage split</div>
+      <div class="gl flat" ${st()}>${top.slice(0, 8).map(x => `<div class="row" style="flex-wrap:nowrap;gap:10px;margin:4px 0"><span class="dot" style="color:${SUBJ[x.s].col}"></span><span class="small" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(BANK[x.s].chapters[x.ci].n)}</span><span style="width:34%">${bar(x.n / mx * 100, SUBJ[x.s].col)}</span><b class="num" style="width:26px;text-align:right">${x.n}</b></div>`).join('')}${top.length > 8 ? `<div class="tiny dim" style="margin-top:4px">+ ${top.length - 8} more chapters, ${top.slice(8).reduce((a, x) => a + x.n, 0)} PYQs</div>` : ''}
+        <div class="tiny dim" style="margin-top:8px">Chapters JEE asks more often get more questions. The order is shuffled every time you start.</div></div>` : ''}
+      <div class="gl" ${st('margin-top:14px;border-color:rgba(3,191,181,.4)')}><div class="row"><div><b>${N ? `${N} PYQs from ${nch} chapter${nch === 1 ? '' : 's'}` : 'Nothing selected yet'}</b><div class="small muted">${ps.years.length ? ps.years.slice().sort((a, b) => b - a).join(', ') : 'All years'} · check each answer as you go · no timer pressure</div></div><span class="sp"></span><button class="btn pri" data-a="psgo" ${N ? '' : 'disabled'}>${IC.play}Start practice</button></div></div>
+    </div>`;
+  }
+};
+ACT.pstog = el => { const d = el.parentElement; d.open = !d.open; A._psOpen = A._psOpen || {}; A._psOpen[el.dataset.s] = d.open; };
+ACT.pssub = el => { const ps = psState(), s = el.dataset.s; ps.subs = ps.subs.includes(s) ? ps.subs.filter(x => x !== s) : [...ps.subs, s].sort((a, b) => SUBS.indexOf(a) - SUBS.indexOf(b)); if (!ps.subs.includes(s)) ps.ch[s] = []; save(); redraw(); };
+ACT.psch = el => { const ps = psState(), s = el.dataset.s, c = +el.dataset.c, a = ps.ch[s]; ps.ch[s] = a.includes(c) ? a.filter(x => x !== c) : [...a, c]; save(); redraw(); };
+ACT.psall = el => { const ps = psState(), s = el.dataset.s; ps.ch[s] = BANK[s].chapters.map((c, i) => i).filter(i => psPool(ps, s, i).length); save(); redraw(); };
+ACT.psclr = el => { psState().ch[el.dataset.s] = []; save(); redraw(); };
+ACT.psn = el => { psState().n = +el.dataset.v; save(); redraw(); };
+ACT.psnum = el => { const v = Math.max(1, Math.min(300, Math.round(+el.value || 0))); psState().n = v || 20; save(); redraw(); };
+ACT.psyall = () => { psState().years = []; save(); redraw(); };
+ACT.pylast = el => { psState().years = psYears().slice(0, +el.dataset.v); save(); redraw(); };
+ACT.psy = el => { const ps = psState(), y = +el.dataset.v; ps.years = ps.years.includes(y) ? ps.years.filter(x => x !== y) : [...ps.years, y]; save(); redraw(); };
+ACT.pstype = el => { psState().type = el.value; save(); redraw(); };
+ACT.psunatt = el => { psState().unatt = el.checked; save(); };
+ACT.psgo = () => {
+  const ps = psState(); const ids = psBuild(ps); if (!ids.length) { toast2('Pick at least one chapter'); return; }
+  const nch = psAlloc(ps).L.length; A.ctx = { ids, title: `${ps.title || 'PYQ set'} · ${ids.length} PYQs · ${nch} chapter${nch === 1 ? '' : 's'}`, back: location.hash };
+  A.buzz(12); A.nav('#/q/' + ids[0]);
+};
 
 /* ===== Question player (practice mode) ===== */
 const P = A.P = { id: null, sel: null, checked: false, t0: 0, tm: null, showOpts: false, pz: 0 };
@@ -3804,7 +3897,7 @@ function cbtCard(st) {
   // upcoming Theta tests from the planner that are not online yet (T5, ADV-5 …): shown so students see what is coming, with a practice paper on that syllabus
   const up = thetaUpcoming(14).slice(0, 5);
   let upOpen = false; try { upOpen = localStorage.getItem('mock.upOpen') === '1'; } catch (e) { }
-  const upRows = up.length ? `<details class="thup" ${upOpen ? 'open' : ''} ontoggle="try{localStorage.setItem('mock.upOpen',this.open?'1':'0')}catch(e){}" style="border-top:1px solid rgba(255,255,255,.07)"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0 10px"><div style="min-width:0;flex:1"><div class="kicker" style="color:var(--mark)">Coming up at Theta · not online yet</div><div class="small muted">${up.length} test${up.length === 1 ? '' : 's'} in the next 2 weeks · next: <b style="color:var(--fg,#fff)">${esc(up[0][0])}</b> ${ddiff(today(), up[0][1]) === 0 ? 'today' : 'in ' + ddiff(today(), up[0][1]) + 'd'}</div></div><span class="thchev" style="flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(167,139,250,.45);color:var(--mark);transition:transform .2s"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>` + up.map(x => `<div class="row" style="padding:7px 0;flex-wrap:nowrap;gap:10px"><div style="min-width:0;flex:1"><b>${esc(x[0])}</b> <span class="small muted">· ${ddiff(today(), x[1]) === 0 ? 'today' : 'in ' + ddiff(today(), x[1]) + 'd'}</span><div class="small muted">${esc(x[2])} · ${fmtD(x[1])}${x[4] ? ' · ' + esc(x[4]) : ''}</div></div>${TH[x[0]] ? `<button class="btn sm ghost" style="flex:none" data-a="thetago" data-k="${esc(x[0])}">Practise</button>` : ''}</div>`).join('') + `<div class="tiny dim" style="padding:2px 0 4px">These open here as soon as your teacher puts them online. Practise builds a paper on that test's syllabus.</div></details>` : '';
+  const upRows = up.length ? `<details class="thup" ${upOpen ? 'open' : ''} ontoggle="try{localStorage.setItem('mock.upOpen',this.open?'1':'0')}catch(e){}" style="border-top:1px solid rgba(255,255,255,.07)"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0 10px"><div style="min-width:0;flex:1"><div class="kicker" style="color:var(--mark)">Coming up at Theta · not online yet</div><div class="small muted">${up.length} test${up.length === 1 ? '' : 's'} in the next 2 weeks · next: <b style="color:var(--fg,#fff)">${esc(up[0][0])}</b> ${ddiff(today(), up[0][1]) === 0 ? 'today' : 'in ' + ddiff(today(), up[0][1]) + 'd'}</div></div><span class="thchev" style="flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(167,139,250,.45);color:var(--mark);transition:transform .2s"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>` + up.map(x => `<div class="row" style="padding:7px 0;flex-wrap:nowrap;gap:10px"><div style="min-width:0;flex:1"><b>${esc(x[0])}</b> <span class="small muted">· ${ddiff(today(), x[1]) === 0 ? 'today' : 'in ' + ddiff(today(), x[1]) + 'd'}</span><div class="small muted">${esc(x[2])} · ${fmtD(x[1])}${x[4] ? ' · ' + esc(x[4]) : ''}</div></div>${TH[x[0]] ? `<button class="btn sm ghost" style="flex:none" data-a="thetago" data-k="${esc(x[0])}">Practise</button>` : ''}</div>`).join('') + `<div class="tiny dim" style="padding:2px 0 4px">These open here as soon as your teacher puts them online. Practise opens a PYQ set on that test's chapters.</div></details>` : '';
   return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT${me && me.batch ? ' · Batch ' + esc(me.batch) : ''}</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${cloud}${A.cbtHint ? A.cbtHint() : ''}${rest}${upRows}</div>`;
 }
 VIEWS.mock = {
@@ -3850,7 +3943,7 @@ function redraw() { A.saveScroll(); const s = { y: scrollY, h: [...document.quer
 A.redraw = redraw;
 ACT.preset = el => { const p = PRESETS.find(x => x.k === el.dataset.k); p.f(A.mb); A.mb.preset = p.k; redraw(); };
 ACT.theta = el => { applyTheta(A.mb, el.dataset.k); A.mb.thetaK = el.dataset.k; redraw(); };
-ACT.thetago = el => { applyTheta(A.mb, el.dataset.k); A.mb.thetaK = el.dataset.k; redraw(); setTimeout(() => { const b = document.querySelector('[data-a=startmock]'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); };
+ACT.thetago = el => A.nav('#/pyqset?t=' + encodeURIComponent(el.dataset.k));   // the PYQ set builder with that test's chapters selected
 ACT.mbsub = el => { const s = el.dataset.s, mb = A.mb; mb.subs = mb.subs.includes(s) ? mb.subs.filter(x => x !== s) : [...mb.subs, s].sort((a, b) => SUBS.indexOf(a) - SUBS.indexOf(b)); if (!mb.subs.length) mb.subs = [s]; redraw(); };
 ACT.mbcoll = el => { const k = el.dataset.k, mb = A.mb; if (k === 'all') mb.colls = ['all']; else { mb.colls = mb.colls.filter(x => x !== 'all'); mb.colls = mb.colls.includes(k) ? mb.colls.filter(x => x !== k) : [...mb.colls, k]; if (!mb.colls.length) mb.colls = ['all']; } redraw(); };
 ACT.mbch = el => { const s = el.dataset.s, c = Number(el.dataset.c), a = A.mb.ch[s]; A.mb.ch[s] = a.includes(c) ? a.filter(x => x !== c) : [...a, c]; redraw(); };
