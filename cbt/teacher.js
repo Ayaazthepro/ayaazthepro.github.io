@@ -1,9 +1,10 @@
 /* Teacher Desk: sign in with a Theta teacher Google account → upload a paper (+ solutions) PDF → check →
    schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
    Students tab: batch join codes and every student's profile. */
-import * as P from './paperproc.js?v=38fb6f4d';
-import * as FB from '../fb/fb.js?v=5a765a4b';
-import { lock } from './paperlock.js?v=38fb6f4d';
+import * as P from './paperproc.js?v=3a336d7d';
+import * as FB from '../fb/fb.js?v=e8848167';
+import { lock } from './paperlock.js?v=3a336d7d';
+import { buildReport, mime, series } from './report.js?v=3a336d7d';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,14 +63,15 @@ async function testsTab() {
       return `<tr><td><b>${esc(t.title)}</b><div class="note">${t.questions.length} questions · ${t.duration} min${live ? ' · <b style="color:var(--green)">LIVE NOW</b>' : ''}</div></td>
       <td>${t.batches.map(b => `<span class="pill">${esc(b)}</span>`).join(' ')}</td>
       <td>${t.mode === 'window' ? `<b>Window</b><br>${dt(t.startAt)} ${tm(t.startAt)}<br>→ ${dt(t.closeAt)} ${tm(t.closeAt)}` : `${dt(t.startAt)}<br>${tm(t.startAt)}<div class="note">late start ${t.lateMin} min</div>`}</td>
-      <td>${t.mode === 'window' ? '<span class="note">unlocks by itself</span>' : `<b style="font:800 16px ui-monospace,monospace;letter-spacing:2px;color:var(--blue)">${esc(keys[i].startCode || '—')}</b>`}</td>
+      <td><b style="font:800 16px ui-monospace,monospace;letter-spacing:2px;color:var(--blue);white-space:nowrap">${esc(showCode(keys[i].startCode) || '—')}</b>${t.mode === 'window' ? '<div class="note">share it when the window opens</div>' : ''}</td>
       <td>${t.keyReleased || auto ? '<span class="pill ok">Released</span>' : '<span class="pill">Hidden</span>'}<div class="note">${t.keyRelease === 'instant' ? 'right after each student submits' : t.keyRelease === 'end' ? 'when the test window ends' : 'when you release it'}</div></td>
-      <td style="white-space:nowrap">${t.keyRelease === 'manual' || t.keyReleased ? `<button class="btn ${t.keyReleased ? '' : 'g'}" data-rel="${i}">${t.keyReleased ? 'Hide key' : 'Release key'}</button>` : ''}
+      <td style="white-space:nowrap"><button class="btn g" data-mail="${i}">Release results &amp; email</button>${t.keyRelease === 'manual' || t.keyReleased ? `<button class="btn" data-rel="${i}">${t.keyReleased ? 'Hide key' : 'Release key only'}</button>` : ''}
         <button class="btn" data-rs="${i}">Reschedule</button><button class="btn b" data-run="${t.id}">Test run</button><button class="btn" data-res="${t.id}">Results</button><button class="btn" data-del="${i}">Delete</button></td></tr>`; }).join('')}</table>`
       : `<div class="empty">No tests yet. Press <b>+ New test</b> to upload a paper.</div>`}
-    <div class="info">Students of the chosen batches see each test in their app and calendar. The paper downloads to their device from 60 minutes before the start and stays locked until they type the start code you read out.
+    <div class="info">Students of the chosen batches see each test in their app and calendar. The paper downloads to their device from 60 minutes before the start and stays locked until they type the start code — for every test, fixed time or window. For a window test, share the code in class or on the batch group.
     <b>Reschedule</b> moves a test (or turns it into a window): the new time shows in every student's calendar and Mock test list the next time their app is online. A test named after a planner test (FM-2, T5, Mock 3 …) also moves that test in their planner and Marks log.</div></div>`);
   $$('[data-rs]').forEach(b => b.onclick = () => { const i = +b.dataset.rs; rescheduleDlg(list[i], keys[i].startCode); });
+  $$('[data-mail]').forEach(b => b.onclick = () => { const i = +b.dataset.mail; mailDlg(list[i], list); });
   $$('[data-rel]').forEach(b => b.onclick = async () => {
     const t = list[+b.dataset.rel]; b.disabled = true;
     try {
@@ -83,6 +85,97 @@ async function testsTab() {
   $$('[data-del]').forEach(b => b.onclick = async () => { const t = list[+b.dataset.del]; if (!confirm(`Delete "${t.title}"? Students stop seeing it. Results already sent are kept.`)) return; await FB.hideTest(t); render(); });
 }
 
+/* ---------------- release results + personal report emails ---------------- */
+const rankDoc = (t, rows) => ({ updated: Date.now(), max: t.maxMarks, list: rows.map(r => ({ uid: r.uid, name: r.name, roll: r.roll || '', batch: r.batch || '', total: r.total, p: r.bySub.p ?? null, c: r.bySub.c ?? null, m: r.bySub.m ?? null })) });
+const pdfName = n => String(n || 'Detailed_Solutions.pdf').replace(/[^\w.\-]+/g, '_');
+async function mailDlg(t, list) {
+  const d = document.createElement('div'); d.className = 'ov'; document.body.appendChild(d);
+  d.innerHTML = `<div class="dlg" style="max-width:980px"><h2>Release results &amp; email: ${esc(t.title)}</h2><p class="note">Loading results…</p></div>`;
+  let rows, kd, pdf = null;
+  try { [rows, kd] = await Promise.all([scored(t), FB.teacherKey(t.id)]); } catch (e) { d.innerHTML = `<div class="dlg">${fail(e)}<div class="acts"><button class="btn" id="mx">Close</button></div></div>`; d.querySelector('#mx').onclick = () => d.remove(); return; }
+  if (t.sol && t.sol.chunks) { try { pdf = { name: pdfName(t.sol.name), bytes: await FB.getSolutions(t.id, t.sol.chunks) }; } catch (e) { pdf = null; } }
+  let notes = kd.notes || {};
+  const cands = list.filter(x => x.id !== t.id && x.startAt < t.startAt && (x.batches || []).some(b => t.batches.includes(b))).sort((a, b) => b.startAt - a.startAt);
+  const ser = series(t.title); let prevT = cands.find(x => ser && series(x.title) === ser) || cands[0] || null, prev = null;
+  const loadPrev = async () => { prev = prevT ? { t: prevT, rows: await scored(prevT).catch(() => []) } : null; };
+  await loadPrev();
+  const mailed = () => t.mailed || {};
+  let sel = 0, busy = false;
+  const ctx = () => ({ key: kd.key || {}, notes, prev, hasPdf: !!pdf });
+  const report = r => buildReport(Object.assign({}, t, { syllabus: (d.querySelector('#m-sy') || {}).value ?? t.syllabus }), rows, r, ctx());
+  const draw = () => {
+    const todo = rows.filter(r => r.email && !mailed()[r.uid]);
+    const rp = rows[sel] ? report(rows[sel]) : null;
+    d.innerHTML = `<div class="dlg" style="max-width:1000px;width:100%">
+      <h2>Release results &amp; email: ${esc(t.title)}</h2>
+      <p class="note">${rows.length} submissions · emails go from <b>${esc(FB.MAIL_FROM)}</b> to each student's sign-in address, with the detailed solutions PDF attached. The answer key, scores and rank list open in the app at the same time.</p>
+      <div class="form" style="margin-top:10px">
+        <label>Syllabus / chapters<input id="m-sy" value="${esc(t.syllabus || '')}" placeholder="e.g. Moving Charges & Magnetism | Binomial Theorem"></label>
+        <label>Compare with the previous test<select id="m-pv"><option value="">None</option>${cands.map(x => `<option value="${x.id}" ${prevT && x.id === prevT.id ? 'selected' : ''}>${esc(x.title)} · ${dt(x.startAt)}</option>`).join('')}</select></label>
+        <label>Detailed solutions PDF<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="note" style="overflow-wrap:anywhere">${pdf ? `✓ ${esc(pdf.name)} (${(pdf.bytes.length / 1048576).toFixed(1)} MB)` : '<b style="color:var(--orange)">not attached</b>'}</span><button class="btn" id="m-pf" type="button">${pdf ? 'Replace' : 'Attach PDF'}</button><input type="file" id="m-fi" accept="application/pdf" hidden></div></label>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;margin-top:14px;align-items:start" class="mgrid">
+        <div style="max-height:52vh;overflow:auto"><table class="tl"><tr><th>Rank</th><th>Student</th><th>Score</th><th>Email</th></tr>
+          ${rows.map((r, i) => `<tr data-sel="${i}" style="cursor:pointer;${i === sel ? 'background:#e8f1ff' : ''}"><td><b>${r.rank}</b></td><td><b>${esc(r.name)}</b><div class="note">${esc(r.email || 'no email')}</div></td><td>${r.total}</td>
+            <td>${mailed()[r.uid] ? `<span class="pill ok">sent ${new Date(mailed()[r.uid]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>` : r.email ? '<span class="pill">not sent</span>' : '<span class="pill bad">no email</span>'}</td></tr>`).join('')}</table></div>
+        <div><div class="note" style="margin-bottom:6px">Preview for <b>${rp ? esc(rows[sel].name) : '—'}</b> · Subject: <b>${rp ? esc(rp.subject) : ''}</b>${pdf ? ` · 📎 ${esc(pdf.name)}` : ''}</div>
+          <div style="border:1px solid var(--line);border-radius:8px;padding:12px 16px;background:#fff;max-height:46vh;overflow:auto">${rp ? rp.html : '<p class="note">No submissions yet.</p>'}</div></div>
+      </div>
+      <p class="note" id="m-msg" style="margin-top:12px"></p><div class="prog" id="m-pw" style="display:none"><i id="m-pb"></i></div>
+      <div class="acts"><button class="btn" id="m-x">Close</button><button class="btn" id="m-me" ${rp ? '' : 'disabled'}>Send this one to me first (test copy)</button>
+        <label class="note" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="m-again"> also re-send to students already emailed</label>
+        <button class="btn g big" id="m-go" ${rows.length ? '' : 'disabled'}>Release results &amp; email ${todo.length} student${todo.length === 1 ? '' : 's'}</button></div></div>`;
+    const msg = h => { d.querySelector('#m-msg').innerHTML = h; };
+    d.querySelectorAll('[data-sel]').forEach(tr => tr.onclick = () => { if (!busy) { sel = +tr.dataset.sel; draw(); } });
+    d.querySelector('#m-x').onclick = () => { if (!busy) { d.remove(); render(); } };
+    d.querySelector('#m-sy').onchange = async e => { t.syllabus = e.target.value.trim(); try { await FB.setTestFields(t.id, { syllabus: t.syllabus }); } catch (er) { } draw(); };
+    d.querySelector('#m-pv').onchange = async e => { prevT = cands.find(x => x.id === e.target.value) || null; msg('Loading the previous test…'); await loadPrev(); draw(); };
+    d.querySelector('#m-pf').onclick = () => d.querySelector('#m-fi').click();
+    d.querySelector('#m-fi').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; const bytes = new Uint8Array(await f.arrayBuffer());
+      pdf = { name: pdfName(f.name), bytes }; msg('Reading the solutions for the per-question notes…');
+      try { notes = await P.solutionNotes(await P.loadPdf(bytes.slice())); await FB.setNotes(t.id, notes); } catch (er) { console.warn(er); }
+      try { await FB.putSolutions(t.id, bytes, f.name); t.sol = { name: f.name }; } catch (er) { console.warn('keep pdf', er); }
+      draw();
+    };
+    const send = async (targets, toMe) => {
+      busy = true; d.querySelectorAll('button').forEach(b => b.disabled = true); d.querySelector('#m-pw').style.display = '';
+      try {
+        msg(`Asking Google for permission to send from <b>${esc(FB.MAIL_FROM)}</b>… (a Google window opens: choose that account)`);
+        const token = await FB.gmailToken();
+        if (!toMe && !t.keyReleased) { msg('Releasing the answer key and rank list…'); await FB.setKeyReleased(t, true, rankDoc(t, rows)); t.keyReleased = true; }
+        let ok = 0; const failed = [];
+        for (let i = 0; i < targets.length; i++) {
+          const r = targets[i]; const rp = report(r);
+          msg(`Sending ${i + 1} / ${targets.length}${toMe ? '' : ` — ${esc(r.name)}`}…`); d.querySelector('#m-pb').style.width = (100 * i / targets.length) + '%';
+          try {
+            const m = toMe ? Object.assign({}, rp, { to: ME.email, name: ME.name || 'Teacher', subject: '[Test copy] ' + rp.subject }) : rp;
+            await FB.sendMail(token, mime(m, FB.MAIL_FROM, pdf));
+            ok++;
+            if (!toMe) { const at = Date.now(); t.mailed = Object.assign({}, t.mailed, { [r.uid]: at }); await FB.markMailed(t.id, r.uid, at).catch(() => { }); }
+          } catch (e) { failed.push(`${r.name}: ${e.message}`); if (e.status === 401 || e.status === 403) break; }
+          await new Promise(res => setTimeout(res, 350));
+        }
+        d.querySelector('#m-pb').style.width = '100%'; busy = false; draw();
+        msg(toMe ? (ok ? `✓ Test copy sent to <b>${esc(ME.email)}</b>. Check your inbox, then release.` : `<b style="color:var(--red)">Could not send: ${esc(failed[0] || '')}</b>`)
+          : `<b style="color:var(--green)">✓ ${ok} email${ok === 1 ? '' : 's'} sent.</b>${failed.length ? ` <b style="color:var(--red)">${failed.length} failed:</b> ${failed.map(esc).join(' · ')} — press the button again to retry them.` : ''}`);
+      } catch (e) {
+        busy = false; draw();
+        msg(`<b style="color:var(--red)">${e.code === 'auth/popup-closed-by-user' ? 'The Google window was closed before permission was given.' : e.code === 'mail/wrong-account' ? esc(e.message) : 'Could not send: ' + esc(e.message)}</b>${/has not been used|disabled/i.test(e.message || '') ? ' — the Gmail API is not switched on for the Firebase project yet (one-time setup).' : ''}`);
+      }
+    };
+    d.querySelector('#m-me').onclick = () => rows[sel] && send([rows[sel]], true);
+    d.querySelector('#m-go').onclick = () => {
+      const again = d.querySelector('#m-again').checked;
+      const targets = rows.filter(r => r.email && (again || !mailed()[r.uid]));
+      if (!targets.length) return msg('Everyone has already been emailed. Tick "also re-send" to send again.');
+      if (!confirm(`Release the answer key and results of "${t.title}" in the app, and email ${targets.length} student${targets.length === 1 ? '' : 's'} their report from ${FB.MAIL_FROM}${pdf ? ' with the solutions PDF attached' : ''}?`)) return;
+      send(targets, false);
+    };
+  };
+  draw();
+}
+
 /* ---------------- reschedule a published test ---------------- */
 function rescheduleDlg(t, startCode) {
   const iso = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -92,8 +185,8 @@ function rescheduleDlg(t, startCode) {
   d.innerHTML = `<div class="dlg"><h2>Reschedule: ${esc(t.title)}</h2>
     <p class="note">Now: ${w0 ? `window ${dt(t.startAt)} ${tm(t.startAt)} → ${dt(t.closeAt)} ${tm(t.closeAt)}` : `${dt(t.startAt)} ${tm(t.startAt)}, late start ${t.lateMin} min`} · ${t.duration} min · Batch ${t.batches.map(esc).join(', ')}</p>
     <div class="radio modes">
-      <label><input type="radio" name="rmd" value="fixed" ${w0 ? '' : 'checked'}> <b>Fixed start</b> — you read out the start code <b>${esc(startCode || '—')}</b></label>
-      <label><input type="radio" name="rmd" value="window" ${w0 ? 'checked' : ''}> <b>Window</b> — any time between two times, no start code</label></div>
+      <label><input type="radio" name="rmd" value="fixed" ${w0 ? '' : 'checked'}> <b>Fixed start</b> — you read out the start code <b>${esc(showCode(startCode) || '—')}</b></label>
+      <label><input type="radio" name="rmd" value="window" ${w0 ? 'checked' : ''}> <b>Window</b> — any time between two times; students still type the start code <b>${esc(showCode(startCode) || '—')}</b></label></div>
     <div class="form" id="r-fixed" style="margin-top:10px">
       <label>Date<input id="r-dt" type="date" value="${iso(t.startAt)}"></label><label>Start time<input id="r-tm" type="time" value="${hm(t.startAt)}"></label>
       <label>Late start allowed (minutes)<input id="r-lt" type="number" min="0" max="120" value="${w0 ? 15 : t.lateMin}"></label></div>
@@ -119,7 +212,6 @@ function rescheduleDlg(t, startCode) {
       s = { mode: 'window', startAt: o.getTime(), closeAt: c.getTime(), lateMin: 0, duration: du };
     } else {
       const st = new Date(`${v('#r-dt')}T${v('#r-tm')}`); if (isNaN(st)) return msg('<b style="color:var(--red)">Set the date and start time.</b>');
-      if (!startCode) return msg('<b style="color:var(--red)">This test has no start code, so it can only run as a window.</b>');
       s = { mode: 'fixed', startAt: st.getTime(), closeAt: null, lateMin: +v('#r-lt') || 0, duration: du };
       if (st.getTime() + s.lateMin * 60000 < Date.now() && !confirm('This start time is already over. Save anyway?')) return;
     }
@@ -182,6 +274,7 @@ async function processPaper() {
       const sdoc = await P.loadPdf(new Uint8Array(await W.sol.arrayBuffer()));
       const K = await P.answerKey(sdoc);
       key = K.key;
+      try { W.notes = await P.solutionNotes(sdoc); lg(`<span class="ok">✓</span> Solution notes read for <b>${Object.keys(W.notes).length}</b> questions (used in the result emails)`); } catch (e) { W.notes = {}; }
       const agree = Object.keys(key).length && K.perSol.length === Object.keys(key).length ? K.perSol.every((v, i) => String(key[i + 1]) === String(v)) : null;
       lg(`<span class="ok">✓</span> Answer key read: <b>${Object.keys(key).length} / ${Q.length}</b>${agree ? ' — matches every "Ans:" line in the solutions' : ''}`);
     } else lg('No solutions PDF: type the key in the next step.');
@@ -219,20 +312,24 @@ function zoom(q) {
   d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); };
   document.body.appendChild(d);
 }
-const code6 = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+/* start codes: 8 letters and digits (no 0/O, 1/I/L look-alikes), shown as K7MQ-2XRA */
+const CODE_A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const code8 = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => CODE_A[x % CODE_A.length]).join('');
+const showCode = c => { c = String(c || ''); return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; };
 async function schedule() {
-  if (!W.code) W.code = code6();
+  if (!W.code) W.code = code8();
   if (!W.batchList) { shell(busy('Loading batches…')); try { W.batchList = [...new Set((await FB.listCodes()).map(c => c.batch))].sort(); } catch (e) { W.batchList = []; } if (!W.batches) W.batches = W.batchList.slice(0, 1); }
   const t = new Date(Date.now() + 86400000); t.setHours(9, 0, 0, 0);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const now = new Date(), c2 = new Date(Date.now() + 2 * 86400000); c2.setHours(23, 0, 0, 0);
   shell(`${steps(4)}<div class="card"><h2>Schedule and publish</h2>
-    <div class="form"><label style="grid-column:1/-1;max-width:520px">Test name<input id="ti" value="${esc(W.title || 'Full Syllabus Test')}"></label></div>
+    <div class="form"><label style="grid-column:1/-1;max-width:520px">Test name<input id="ti" value="${esc(W.title || 'Full Syllabus Test')}"></label>
+      <label style="grid-column:1/-1;max-width:520px">Syllabus / chapters (shown in the result emails)<input id="sy" value="${esc(W.syllabus || '')}" placeholder="e.g. Moving Charges & Magnetism | Binomial Theorem"></label></div>
     <h3 style="margin-top:16px">Timing</h3>
     <div class="radio modes">
       <label><input type="radio" name="md" value="fixed" checked> <b>Everyone together at a fixed time</b> — you read out a start code in class</label>
-      <label><input type="radio" name="md" value="window"> <b>Any time within a window</b> — each student starts when they like before it closes (no start code to read out)</label>
+      <label><input type="radio" name="md" value="window"> <b>Any time within a window</b> — each student starts when they like before it closes (you share the start code in class or on the batch group)</label>
     </div>
     <div class="form" id="f-fixed" style="margin-top:10px">
       <label>Date<input id="dt" type="date" value="${iso(t)}"></label>
@@ -266,11 +363,11 @@ async function schedule() {
       <label><input type="radio" name="kr" value="instant"> Immediately after each student submits</label>
     </div>
     <div id="f-code"><h3 style="margin-top:18px">Start code</h3>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="code" id="cd">${W.code}</span><button class="btn" id="rg">New code</button>
-      <span class="note">Read it out in class at the start time. The paper is locked with this code, so nobody can open it before.</span></div></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="code" id="cd">${showCode(W.code)}</span><button class="btn" id="rg">New code</button>
+      <span class="note" id="cdn"></span></div></div>
     <p class="note" id="pm" style="margin-top:14px"></p><div class="prog" id="pw" style="display:none"><i id="pb"></i></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn" id="back">← Back to check</button><button class="btn g big" id="pub">Publish test</button></div></div>`);
-  $('#rg').onclick = () => { W.code = code6(); $('#cd').textContent = W.code; };
+  $('#rg').onclick = () => { W.code = code8(); $('#cd').textContent = showCode(W.code); };
   const mode = () => $$('[name=md]').find(r => r.checked).value;
   const win = () => {
     const o = new Date(`${$('#od').value}T${$('#ot').value}`);
@@ -280,11 +377,12 @@ async function schedule() {
   const fmtW = d => d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const sync = () => {
     const w = mode() === 'window';
-    $('#f-fixed').style.display = w ? 'none' : ''; $('#f-win').style.display = w ? '' : 'none'; $('#f-code').style.display = w ? 'none' : '';
+    $('#f-fixed').style.display = w ? 'none' : ''; $('#f-win').style.display = w ? '' : 'none';
+    $('#cdn').textContent = w ? 'Share it in class or on the batch group when the window opens. The paper is locked with this code: nobody can open it without the code.' : 'Read it out in class at the start time. The paper is locked with this code, so nobody can open it before.';
     $('#f-cust').style.display = $('#cl').value === 'c' ? '' : 'none';
     const lab = $$('[name=kr]')[1].parentElement; lab.lastChild.textContent = w ? ' Automatically when the window closes' : ' Automatically when the test window ends';
     if (w) { const [o, c] = win(); const du = +$('#du').value || 180; $('#wsum').innerHTML = isNaN(o) || isNaN(c) ? '' : c <= o ? '<b style="color:var(--red)">The window must close after it opens.</b>'
-      : `Students can start any time from <b>${fmtW(o)}</b> to <b>${fmtW(c)}</b>. The test must be finished by the closing time, so to get the full ${du} minutes a student should start by <b>${fmtW(new Date(c.getTime() - du * 60000))}</b>. The paper unlocks by itself on their device; airplane mode and the leave-screen rules still apply.`; }
+      : `Students can start any time from <b>${fmtW(o)}</b> to <b>${fmtW(c)}</b>. The test must be finished by the closing time, so to get the full ${du} minutes a student should start by <b>${fmtW(new Date(c.getTime() - du * 60000))}</b>. Students need the start code to open the paper; airplane mode and the leave-screen rules still apply.`; }
   };
   $$('[name=md]').forEach(r => r.onchange = sync); ['#od', '#ot', '#cl', '#cd2', '#ct', '#du'].forEach(q => $(q).addEventListener('input', sync)); $('#cl').onchange = sync; sync();
   $('#back').onclick = () => { W.step = 3; render(); };
@@ -311,13 +409,14 @@ async function schedule() {
       const meta = { id, title: $('#ti').value.trim() || 'Test', subtitle: `Theta Academy · Batch ${batches.join(', ')} · ${M === 'window' ? 'open till ' + close.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : start.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
         batches, duration: +$('#du').value || 180, maxMarks: W.qs.length * 4, startAt: start.getTime(), lateMin: M === 'window' ? 0 : +$('#lt').value || 0, mode: M, closeAt: close ? close.getTime() : null,
         keyRelease: $$('[name=kr]').find(r => r.checked).value, marking: { mcq: [4, -1], num: [4, -1] },
-        rules: { requireOffline: $('#ap').value === '1', maxLeaves: +$('#lv').value || 0, netGrace: 10 }, questions };
+        rules: { requireOffline: $('#ap').value === '1', maxLeaves: +$('#lv').value || 0, netGrace: 10 }, questions, syllabus: $('#sy').value.trim() };
       msg('Locking the paper with the start code…');
       const images = {}; for (const q of W.qs) images[q.n] = q.blob;
       const L = await lock({ questions }, images, W.code);
       meta.salt = L.salt; meta.iv = L.iv; meta.bytes = L.cipher.length;
       msg(`Uploading the locked paper (${(L.cipher.length / 1048576).toFixed(1)} MB)…`);
-      await FB.publishTest(meta, L.cipher, { key: Object.fromEntries(W.qs.map(q => [q.n, W.key[q.n] ?? null])), startCode: W.code }, (d, n) => { $('#pb').style.width = (100 * d / n) + '%'; });
+      await FB.publishTest(meta, L.cipher, { key: Object.fromEntries(W.qs.map(q => [q.n, W.key[q.n] ?? null])), startCode: W.code, notes: W.notes || {} }, (d, n) => { $('#pb').style.width = (100 * d / n) + '%'; });
+      if (W.sol) { msg('Saving the detailed solutions for the result emails…'); try { await FB.putSolutions(id, new Uint8Array(await W.sol.arrayBuffer()), W.sol.name); } catch (e) { console.warn('solutions', e); } }
       W.step = 5; W.pack = Object.assign(meta, { startCode: W.code }); render();
     } catch (e) { $('#pub').disabled = false; $('#back').disabled = false; msg(`<b style="color:var(--red)">Could not publish: ${esc(e.message)}</b>${e.code === 'permission-denied' ? ' — check that the Firestore rules are published and you are signed in with a teacher account.' : ''}`); }
   };
@@ -326,10 +425,10 @@ function published() {
   const p = W.pack;
   shell(`${steps(5)}<div class="card" style="text-align:center"><div style="font-size:46px">✅</div><h2>Published: ${esc(p.title)}</h2>
     ${p.mode === 'window' ? `<p>Open from <b>${dt(p.startAt)} ${tm(p.startAt)}</b> to <b>${dt(p.closeAt)} ${tm(p.closeAt)}</b> · ${p.duration} min · ${p.questions.length} questions · Batch ${p.batches.map(esc).join(', ')}</p>
-    <p class="note">No start code to read out: the paper unlocks on students' devices when the window opens.</p>` : `<p>${new Date(p.startAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${tm(p.startAt)} · ${p.duration} min · ${p.questions.length} questions · Batch ${p.batches.map(esc).join(', ')}</p>
-    <p class="note">Start code to read out in class</p><span class="code">${esc(p.startCode)}</span>`}
+    <p class="note">Start code — share it in class or on the batch group when the window opens</p><span class="code">${esc(showCode(p.startCode))}</span>` : `<p>${new Date(p.startAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${tm(p.startAt)} · ${p.duration} min · ${p.questions.length} questions · Batch ${p.batches.map(esc).join(', ')}</p>
+    <p class="note">Start code to read out in class</p><span class="code">${esc(showCode(p.startCode))}</span>`}
     <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap"><button class="btn b big" id="run">Test run this paper</button><button class="btn big" id="all">Go to Tests</button><button class="btn big" id="another">Upload another</button></div>
-    <div class="info" style="text-align:left">Students of Batch ${p.batches.map(esc).join(', ')} now see this test in their app and calendar (it appears the next time their app is online). ${p.mode === 'window' ? 'They can start any time until the window closes.' : `The paper downloads to their device from ${tm(p.startAt - 3600000)}.`}</div></div>`);
+    <div class="info" style="text-align:left">Students of Batch ${p.batches.map(esc).join(', ')} now see this test in their app and calendar (it appears the next time their app is online).  ${p.mode === 'window' ? 'They can start any time until the window closes, with the start code.' : `The paper downloads to their device from ${tm(p.startAt - 3600000)}.`}</div></div>`);
   $('#run').onclick = () => { location.href = `./?t=${encodeURIComponent(p.id)}&preview=1`; };
   $('#all').onclick = () => { W = null; TAB = 'tests'; render(); };
   $('#another').onclick = () => { W = { step: 1 }; render(); };
@@ -373,7 +472,7 @@ async function resultsTab() {
   const avg = rows.length ? (rows.reduce((a, r) => a + r.total, 0) / rows.length).toFixed(1) : '—';
   shell(`<div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Results</h2>
       <select id="ts" style="font-size:14px;padding:6px 8px">${tests.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(x.title)} · ${dt(x.startAt)}</option>`).join('')}</select>
-      <span style="margin-left:auto"></span><button class="btn" id="rf">Refresh</button><button class="btn b" id="csv" ${rows.length ? '' : 'disabled'}>Download CSV</button></div>
+      <span style="margin-left:auto"></span><button class="btn g" id="rm">Release results &amp; email</button><button class="btn" id="rf">Refresh</button><button class="btn b" id="csv" ${rows.length ? '' : 'disabled'}>Download CSV</button></div>
     <div class="sumrow"><div><b>${rows.length}</b>submitted</div><div><b>${missing.length}</b>not submitted yet</div><div><b>${avg}</b>average / ${t.maxMarks}</div><div><b>${rows.length ? rows[0].total : '—'}</b>top score</div>
       <div><b>${rows.filter(r => r.reason === 'internet' || r.reason === 'left').length}</b>auto-submitted</div><div><b>${t.keyReleased ? 'Released' : 'Hidden'}</b>answer key</div></div>
     ${rows.length ? `<table class="tl"><tr><th>Rank</th><th>Student</th><th>Batch</th><th>Score</th>${subs.map(s => `<th>${SUBN[s]}</th>`).join('')}<th>Correct / wrong</th><th>Time used</th><th>Warnings</th><th>Submitted</th><th></th></tr>
@@ -385,6 +484,7 @@ async function resultsTab() {
     ${missing.length ? `<h3 style="margin-top:18px">Not submitted yet (${missing.length})</h3><p class="note">${missing.map(s => esc(s.name) + (s.roll ? ` (${esc(s.roll)})` : '')).join(' · ')}</p>` : ''}</div>`);
   $('#ts').onchange = e => { RES_T = e.target.value; render(); };
   $('#rf').onclick = render;
+  $('#rm').onclick = () => mailDlg(t, tests);
   $$('[data-log]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.log]; const d = document.createElement('div'); d.className = 'ov zoomov';
     d.innerHTML = `<div class="dlg" style="max-width:640px"><h2>${esc(r.name)} — test log</h2><p class="note">${esc(r.device || '')}</p><ul class="vlog" style="max-height:60vh;overflow:auto">${(r.log || []).map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul><div class="acts"><button class="btn b">Close</button></div></div>`;
     d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); }; document.body.appendChild(d); });

@@ -245,3 +245,46 @@ export async function answerKey(doc) {
   }
   return { key, perSol };
 }
+
+/* Short "key idea" of each question's solution, read from the detailed-solutions PDF (for the result emails).
+   The text after "Solution" up to the next "Qn." label; the first sentence or two, joined the way it is printed. */
+function joinItems(items) {
+  let s = '', prev = null;
+  for (const it of items) {
+    if (prev) { const gap = it.x - (prev.x + prev.w); s += gap > 0.18 * Math.min(prev.fs, it.fs) ? ' ' : ''; }
+    s += it.s; prev = it;
+  }
+  return s;
+}
+export async function solutionNotes(doc) {
+  const LAB = /^Q\.?\s*(\d{1,3})[.):](?:\s|$)/;
+  const all = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p); const { vp, items } = await pageText(page);
+    const L = lines(items).filter(l => l.y > vp.height * 0.06 && l.y < vp.height * 0.93);   // drop running header / footer
+    for (const l of L) all.push(joinItems(l.items).replace(/\s+/g, ' ').trim());
+  }
+  const notes = {}; let q = null, inSol = false, buf = [];
+  const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+  const tidy = t => t.replace(/\s*−+−*→/g, ' →').replace(/\s*––\s*/g, '=').replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(')
+    .replace(/(^|[\s(–\-=/])((?:[A-Z][a-z]?\d*|\(|\)\d*)+)(?=[\s,.;:)=–\-/]|$)/g, (m0, pre, tok) => /[A-Z][a-z]?\d|\)\d/.test(tok) ? pre + tok.replace(/([A-Za-z)])(\d+)/g, (x, a, d) => a + [...d].map(c => SUB[c]).join('')) : m0)
+    .replace(/^[^A-Za-z0-9(]+/, '').trim();
+  const words = l => (l.match(/[a-z]{3,}/g) || []).length;
+  const flush = () => {
+    if (q == null || !buf.length) return;
+    let t = tidy(buf.filter(l => words(l) >= 2).join(' '));
+    const sents = t.match(/[^.!?]+(?:[.!?](?=\s|$)|$)/g) || [t];
+    let out = ''; for (const x of sents) { out += x; if (out.trim().length >= 60) break; }
+    out = out.trim(); if (out.length > 240) out = out.slice(0, 237).replace(/\s+\S*$/, '') + '…';
+    if (out) notes[q] = out;
+  };
+  for (const s of all) {
+    const m = s.match(LAB);
+    if (m) { flush(); q = +m[1]; inSol = false; buf = []; continue; }
+    if (q == null) continue;
+    if (/^Solution\b/.test(s)) { inSol = true; const rest = s.replace(/^Solution\b/, '').replace(/Ans:\s*\(?[^)\s]*\)?/, '').trim(); if (rest) buf.push(rest); continue; }
+    if (inSol) { if (/^(CHEMISTRY|PHYSICS|MATHEMATICS)\b.*SOLUTIONS/i.test(s)) continue; buf.push(s.replace(/Ans:\s*\(?[^)\s]*\)?/, '').trim()); }
+  }
+  flush();
+  return notes;
+}

@@ -2,7 +2,7 @@
    A test is a "paper pack": pack.json (questions as images cut from the teacher's PDF, sections, marking, rules, key)
    + one image per question. Everything is downloaded into this device's cache before the test, so the test runs with
    airplane mode on. Responses are kept on the device every second (a crash or reload resumes the test). */
-import { unlock } from './paperlock.js?v=38fb6f4d';
+import { unlock } from './paperlock.js?v=3a336d7d';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,6 +11,8 @@ const SUBN = { p: 'Physics', c: 'Chemistry', m: 'Mathematics' };
 const APP = $('#app');
 let PACK, BASE, ATT, IMG = {}, DRAFT = null, CUR = 0, TICK = null, SHOWN_AT = 0;
 const LSK = id => 'cbt.att.' + id;
+const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const showCode = c => { c = normCode(c); return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; };
 const isPhone = () => matchMedia('(max-width:900px)').matches;
 
 /* ---------- storage ---------- */
@@ -22,8 +24,8 @@ const log = (type, detail, bad = false) => { ATT.log.push({ t: Date.now(), type,
 let LOCALIMG = null, CLOUD = null;
 const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
 async function cloudPack(id) {
-  const FB = await import('../fb/fb.js?v=5a765a4b');
-  const store = await import('./store.js?v=38fb6f4d');
+  const FB = await import('../fb/fb.js?v=e8848167');
+  const store = await import('./store.js?v=3a336d7d');
   const u = await FB.ready();
   if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');
   let meta = null;
@@ -35,10 +37,10 @@ async function cloudPack(id) {
   const preview = !!QS.get('preview');
   PACK = { id: preview ? 'prev-' + id : id, title: meta.title, subtitle: meta.subtitle, duration: meta.duration, maxMarks: meta.maxMarks, startAt: new Date(meta.startAt).toISOString(),
     lateMin: meta.lateMin, keyRelease: meta.keyRelease, marking: meta.marking, rules: meta.rules, questions: meta.questions, cloud: true,
-    mode: meta.mode || 'fixed', closeAt: meta.closeAt || null, startCode: meta.mode !== 'window', autoCode: meta.mode === 'window' };
+    mode: meta.mode || 'fixed', closeAt: meta.closeAt || null, startCode: true, autoCode: false };   // every test opens only with the start code
   const same = cached && cached.meta && cached.meta.iv === meta.iv;
   CLOUD = { FB, store, id, meta, uid: u.uid, cipher: same ? cached.cipher : null, code: same ? cached.code || null : null };
-  if (preview) { PACK.preview = true; PACK.demo = true; try { const k = await FB.teacherKey(id); PACK.key = k.key; PACK.previewCode = k.startCode; if (PACK.autoCode) CLOUD.code = k.startCode; } catch (e) { } }
+  if (preview) { PACK.preview = true; PACK.demo = true; try { const k = await FB.teacherKey(id); PACK.key = k.key; PACK.previewCode = k.startCode; } catch (e) { } }
   else { try { const k = JSON.parse(localStorage.getItem('cbt.key.' + id) || 'null'); if (k) PACK.key = k; } catch (e) { } }
 }
 async function unlockPaper(code) {
@@ -51,7 +53,7 @@ async function unlockPaper(code) {
 async function getPack() {
   if (QS.get('t')) return cloudPack(QS.get('t'));
   if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
-    const { getTest } = await import('./store.js?v=38fb6f4d');
+    const { getTest } = await import('./store.js?v=3a336d7d');
     const rec = await getTest(QS.get('local'));
     if (!rec) throw new Error('This test is not saved on this device.');
     PACK = rec.pack; LOCALIMG = rec.images;
@@ -67,10 +69,8 @@ async function getImages(onp) {
       if (!PACK.preview && Date.now() < CLOUD.meta.openAt) throw Object.assign(new Error('wait'), { wait: CLOUD.meta.openAt });
       if (!navigator.onLine) throw new Error('You are offline. Connect to the internet to download the paper');
       CLOUD.cipher = await CLOUD.FB.paper(CLOUD.id, n, onp);
-      if (PACK.autoCode && !CLOUD.code) CLOUD.code = await CLOUD.FB.openCode(CLOUD.id);
       await CLOUD.store.putCloud({ id: CLOUD.id, meta: CLOUD.meta, cipher: CLOUD.cipher, code: CLOUD.code }).catch(() => { });
     } else {
-      if (PACK.autoCode && !CLOUD.code) { if (!navigator.onLine) throw new Error('You are offline. Connect to the internet once to finish downloading the paper'); CLOUD.code = await CLOUD.FB.openCode(CLOUD.id); await CLOUD.store.putCloud({ id: CLOUD.id, meta: CLOUD.meta, cipher: CLOUD.cipher, code: CLOUD.code }).catch(() => { }); }
       onp && onp(n, n);
     }
     if (ATT && ATT.code && !Object.keys(IMG).length && !(await unlockPaper(ATT.code))) throw new Error('could not unlock the paper');
@@ -133,7 +133,7 @@ function keyAvail() {
 /* ================= screens ================= */
 async function boot() {
   try { await getPack(); }
-  catch (e) { APP.innerHTML = `<div class="page"><div class="card"><h2>Test not available</h2><p>${esc(e.message)}</p></div></div>`; return; }
+  catch (e) { APP.innerHTML = header() + `<div class="page"><div class="card"><h2>Test not available</h2><p>${esc(e.message)}</p><p><a class="btn b" href="../#/mock">← Back to the app</a></p></div></div>`; return; }
   document.title = PACK.title + ' · Theta CBT';
   ATT = loadAtt();
   if (ATT && ATT.submitted) { await getImages().catch(() => { }); return showResult(); }
@@ -141,8 +141,8 @@ async function boot() {
   introScreen();
 }
 
-function header(extra = '') {
-  return `<div class="hd"><div class="logo"><b>THETA ACADEMY</b><span>Computer Based Test · JEE (Main)</span></div>${extra}</div>`;
+function header(extra = '', back = true) {
+  return `<div class="hd"><div class="logo"><b>THETA ACADEMY</b><span>Computer Based Test · JEE (Main)</span></div>${extra}${back ? `<a class="btn back2app" href="${PACK && PACK.preview ? 'teacher.html' : '../#/mock'}">← Back to ${PACK && PACK.preview ? 'Teacher Desk' : 'app'}</a>` : ''}</div>`;
 }
 
 function introScreen() {
@@ -175,6 +175,7 @@ function introScreen() {
     <h3>Rules of this test</h3>
     <ol>
       ${PACK.mode === 'window' && !PACK.preview ? `<li><b>This test is open until ${whenS(PACK.closeAt)}.</b> Start it any time before then. It must be finished by the closing time${PACK.closeAt - Date.now() < PACK.duration * 60000 ? ` — <b style="color:var(--red)">if you start now you get only ${Math.max(0, Math.floor((PACK.closeAt - Date.now()) / 60000))} minutes</b>` : ''}. You get one attempt.</li>` : ''}
+      <li><b>You need the start code from your teacher to open the paper.</b>${PACK.mode === 'window' && !PACK.preview ? ' Your teacher shares it in class or on the batch group.' : ' It is given out at the start time.'}</li>
       ${R.requireOffline ? `<li><b>Airplane mode (or Wi-Fi off) must stay on for the whole test.</b> If the internet comes back, a ${R.netGrace}-second warning appears; if it is still on when the warning ends, <b>the test is submitted automatically</b>.</li>` : ''}
       <li>The test runs in full screen. Leaving it (switching apps or tabs, minimising, pressing Esc) gives a warning; after <b>${R.maxLeaves} warnings the test is submitted automatically</b>. Every exit is recorded for your teacher.</li>
       <li>Copying, right-click, printing and screenshots are disabled. Do not refresh or close this page; if the device restarts, open the test again and it resumes where you stopped (the clock keeps running).</li>
@@ -200,7 +201,7 @@ async function readyScreen(name) {
       <div id="r-fs"><span class="${FS_OK ? 'ok' : 'note'}">${FS_OK ? '✓' : '–'}</span> ${FS_OK ? 'The test opens in full screen when you start.' : 'This device cannot lock full screen; leaving the test page is still detected.'}</div>
     </div>
     <div class="prog"><i id="pbar"></i></div>
-    ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(PACK.previewCode || PACK.startCode)}</b></span>` : ''}</div>` : ''}
+    ${PACK.startCode ? `<div class="field"><label class="note">Start code — your teacher gives it to you${PACK.mode === 'window' ? ' (in class or on the batch group)' : ' at the start time'}</label><input id="code" class="codein" maxlength="12" placeholder="e.g. K7MQ-2XRA" autocomplete="off" autocapitalize="characters" spellcheck="false">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(showCode(PACK.previewCode))}</b></span>` : ''}</div>` : ''}
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <button class="btn g big" id="start" disabled>Start the test</button>
       ${PACK.preview && R.requireOffline ? `<button class="link" id="skipnet">Teacher test run: start without airplane mode</button>` : ''}
@@ -227,7 +228,7 @@ async function readyScreen(name) {
   const fetchPaper = async () => {
     try {
       await getImages((d, n) => { if (!$('#dlc')) return; $('#dlc').textContent = `${d} / ${n}`; $('#pbar').style.width = (100 * d / n) + '%'; });
-      dl = true; $('#r-dl').innerHTML = `<span class="ok">✓</span> Question paper downloaded: ${PACK.questions.length} questions saved on this device${!PACK.cloud ? '' : PACK.autoCode ? ' — it unlocks when you press Start' : ', locked until you type the start code'}.`;
+      dl = true; $('#r-dl').innerHTML = `<span class="ok">✓</span> Question paper downloaded: ${PACK.questions.length} questions saved on this device${!PACK.cloud ? '' : ', locked until you type the start code'}.`;
     } catch (e) {
       if (!$('#r-dl')) return;
       if (e.wait) { $('#r-dl').innerHTML = `<span class="no">…</span> The paper downloads ${PACK.mode === 'window' ? 'when the test opens, on' : 'at'} <b>${PACK.mode === 'window' ? whenS(e.wait) : new Date(e.wait).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b>${PACK.mode === 'window' ? '' : ' (60 minutes before the start)'}. Keep this page open with the internet on — it downloads by itself.`; setTimeout(fetchPaper, Math.min(Math.max(1000, e.wait - Date.now() + 1500), 2 ** 31 - 1)); }
@@ -240,14 +241,14 @@ async function readyScreen(name) {
   $('#start').onclick = async () => {
     let code = null;
     if (PACK.cloud) {
-      code = PACK.autoCode ? CLOUD.code : ($('#code').value || '').trim();
+      code = normCode($('#code').value);
       unlocking = true; $('#start').disabled = true; $('#why').textContent = 'Unlocking the paper…';
       let ok = false; try { ok = !!code && await unlockPaper(code); } catch (e) { console.error(e); }
       unlocking = false;
-      if (!ok) { codeMsg = PACK.autoCode ? 'The paper could not be unlocked. Turn the internet on for a moment and reload this page.' : 'Wrong start code.'; $('#why').textContent = codeMsg; if ($('#code')) $('#code').style.borderColor = 'var(--red)'; upd(); return; }
+      if (!ok) { codeMsg = code ? 'Wrong start code. Check it with your teacher.' : 'Type the start code your teacher gave you.'; $('#why').textContent = codeMsg; if ($('#code')) $('#code').style.borderColor = 'var(--red)'; upd(); return; }
     } else if (PACK.startCode) {
-      const c = ($('#code').value || '').trim();
-      if (c !== String(PACK.startCode)) { $('#why').textContent = 'Wrong start code.'; $('#code').style.borderColor = 'var(--red)'; return; }
+      const c = normCode($('#code').value);
+      if (c !== normCode(PACK.startCode)) { $('#why').textContent = 'Wrong start code.'; $('#code').style.borderColor = 'var(--red)'; return; }
     }
     stopUpd();
     await reqFS();
@@ -284,7 +285,7 @@ function examScreen() {
   APP.innerHTML = `<div class="exam-wrap">
     ${header(`<div class="cand"><div class="avatar">${esc((ATT.name || '?')[0].toUpperCase())}</div>
       <div class="meta">Candidate : <b>${esc(ATT.name)}</b><br>Exam : <b>JEE (Main)</b> · ${esc(PACK.title)}</div>
-      <div class="timer" id="tm"><small>Time Left</small><b id="tmv">--:--:--</b></div></div>`)}
+      <div class="timer" id="tm"><small>Time Left</small><b id="tmv">--:--:--</b></div></div>`, false)}
     <div class="tabs" id="tabs">${subs.map(s => `<button data-s="${s}">${SUBN[s]}</button>`).join('')}<span class="sp"></span>
       <button class="tool" id="zmo">A−</button><button class="tool" id="zmi">A+</button><button class="tool paltoggle" id="palbtn">☰ Questions</button></div>
     <div class="main">

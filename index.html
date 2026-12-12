@@ -4401,7 +4401,7 @@ ACT.resetprog = () => sheet(`<h3>Reset practice data?</h3><div class="small mute
 ACT.doreset = () => { ST.at = {}; ST.bm = {}; ST.mocks = {}; ST.cur = null; ST.cleared = {}; ST.last = null; save(true); closeSheet(); toast2('Practice data cleared'); go(); };
 
 /* ===== Account: Google sign-in for the whole app, student profile, Theta batch, coaching mocks from the cloud ===== */
-const FBV = '5a765a4b';
+const FBV = 'e8848167';
 A.fb = () => A._fb || (A._fb = import('./fb/fb.js?v=' + FBV));
 const ME_K = 'fb.me', TESTS_K = 'fb.tests';
 A.me = () => { try { return JSON.parse(localStorage.getItem(ME_K) || 'null'); } catch (e) { return null; } };

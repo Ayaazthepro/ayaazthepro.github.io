@@ -11,7 +11,7 @@
      tests/{tid}/results/{uid}  one submission per student
      tests/{tid}/public/ranks   rank list written when the key is released */
 import { initializeApp } from './firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut as fbSignOut } from './firebase-auth.js';
+import { getAuth, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut as fbSignOut } from './firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, writeBatch, Timestamp, Bytes, deleteField, deleteDoc } from './firebase-firestore-lite.js';
 
 const CFG = {
@@ -79,8 +79,6 @@ export async function paper(id, n, onp) {
   const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   return out;
 }
-/* window tests: the unlock code, readable once the window has opened */
-export async function openCode(id) { const s = await getDoc(doc(db, 'tests', id, 'open', 'c')); return s.exists() ? s.data().code : null; }
 export async function answerKey(id) { try { const s = await getDoc(doc(db, 'tests', id, 'key', 'k')); return s.exists() ? s.data().key : null; } catch (e) { if (e.code === 'permission-denied') return null; throw e; } }
 export async function ranks(id) { try { const s = await getDoc(doc(db, 'tests', id, 'public', 'ranks')); return s.exists() ? s.data() : null; } catch (e) { return null; } }
 export async function myResult(id) { try { const s = await getDoc(doc(db, 'tests', id, 'results', uid())); return s.exists() ? s.data() : null; } catch (e) { return null; } }
@@ -101,7 +99,6 @@ export async function publishTest(meta, cipher, keyDoc, onp) {
     endAt: Timestamp.fromMillis(meta.mode === 'window' ? meta.closeAt : meta.startAt + (meta.lateMin + meta.duration) * 60000) });
   const b = writeBatch(db);
   b.set(doc(db, 'tests', id, 'key', 'k'), keyDoc);
-  if (meta.mode === 'window') b.set(doc(db, 'tests', id, 'open', 'c'), { code: keyDoc.startCode });
   b.set(doc(db, 'tests', id), m);
   for (const B of meta.batches) b.set(doc(db, 'batches', B), { tests: { [id]: sumOf(m) } }, { merge: true });
   await b.commit(); onp && onp(n + 1, n + 1);
@@ -115,7 +112,7 @@ export async function reschedule(t, s, startCode) {
     endAt: Timestamp.fromMillis(win ? s.closeAt : s.startAt + (s.lateMin + s.duration) * 60000), rescheduled: Date.now() };
   const b = writeBatch(db);
   b.update(doc(db, 'tests', t.id), patch);
-  if (win) b.set(doc(db, 'tests', t.id, 'open', 'c'), { code: startCode }); else b.delete(doc(db, 'tests', t.id, 'open', 'c'));
+  b.delete(doc(db, 'tests', t.id, 'open', 'c'));   // every test now needs the start code typed in
   const m = Object.assign({}, t, patch);
   for (const B of t.batches) b.set(doc(db, 'batches', B), { tests: { [t.id]: sumOf(m) } }, { merge: true });
   await b.commit();
@@ -151,3 +148,42 @@ export async function createCode(batch) {
   return code;
 }
 export const setCodeActive = (code, on) => updateDoc(doc(db, 'codes', code), { active: !!on });
+
+/* ---------- detailed solutions PDF (kept with the test; students can read it once the key is released) ---------- */
+export async function putSolutions(id, bytes, name, onp) {
+  const n = Math.ceil(bytes.length / CHUNK);
+  for (let i = 0; i < n; i++) { await setDoc(doc(db, 'tests', id, 'sol', String(i)), { d: Bytes.fromUint8Array(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }); onp && onp(i + 1, n); }
+  await updateDoc(doc(db, 'tests', id), { sol: { name, chunks: n, bytes: bytes.length, at: Date.now() } });
+  return n;
+}
+export async function getSolutions(id, n) {
+  const parts = []; for (let i = 0; i < n; i++) { const s = await getDoc(doc(db, 'tests', id, 'sol', String(i))); parts.push(s.data().d.toUint8Array()); }
+  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+export const setTestFields = (id, o) => updateDoc(doc(db, 'tests', id), o);
+export const markMailed = (id, uid, at) => updateDoc(doc(db, 'tests', id), { ['mailed.' + uid]: at });
+export const setNotes = (id, notes) => updateDoc(doc(db, 'tests', id, 'key', 'k'), { notes });
+
+/* ---------- result emails, sent from the teacher's own Gmail (Gmail API, "send only" permission) ---------- */
+/* All result emails go from the academy's own Gmail, whichever teacher presses the button: Google asks for that account
+   (in a separate, memory-only sign-in, so the Teacher Desk stays signed in as the teacher). */
+export const MAIL_FROM = 'thetaacademyraipur@gmail.com';
+let mailer = null, mailTok = null;
+export async function gmailToken() {
+  if (mailTok && mailTok.exp > Date.now()) return mailTok.token;
+  if (!mailer) mailer = initializeAuth(initializeApp(CFG, 'mailer'), { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
+  const p = new GoogleAuthProvider(); p.addScope('https://www.googleapis.com/auth/gmail.send');
+  p.setCustomParameters({ login_hint: MAIL_FROM, prompt: 'select_account' });
+  const r = await signInWithPopup(mailer, p);
+  const em = (r.user.email || '').toLowerCase();
+  if (em !== MAIL_FROM) { await fbSignOut(mailer).catch(() => { }); throw Object.assign(new Error(`Choose ${MAIL_FROM} in the Google window (you chose ${em}).`), { code: 'mail/wrong-account' }); }
+  const c = GoogleAuthProvider.credentialFromResult(r);
+  if (!c || !c.accessToken) throw new Error('Google did not give permission to send email.');
+  mailTok = { token: c.accessToken, exp: Date.now() + 50 * 60000 };
+  return c.accessToken;
+}
+export async function sendMail(token, mime) {
+  const r = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'message/rfc822' }, body: mime });
+  if (!r.ok) { let m = r.status + ''; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) { } throw Object.assign(new Error(m), { status: r.status }); }
+  return (await r.json()).id;
+}

@@ -159,3 +159,8 @@ table.sum td:first-child,table.sum th:first-child{text-align:left}
 .sent{margin:14px 0 0;padding:10px 14px;border-radius:8px;font-size:14px}
 .sent.ok{background:#e3f4e6;color:#1b6b2e}
 .sent.no{background:#fff3e0;color:#8a4b00}
+
+/* back to the app (every screen except the running exam) */
+.hd .back2app{margin-left:auto;text-decoration:none;font-size:13px;padding:8px 14px;white-space:nowrap}
+.hd .cand + .back2app{margin-left:12px}
+.codein{text-transform:uppercase;letter-spacing:.18em;font:700 20px ui-monospace,Consolas,monospace;max-width:260px}
