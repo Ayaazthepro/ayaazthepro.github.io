@@ -612,6 +612,11 @@ body.gated #shell, body.gated #tabbar { display: none !important; }
 .g-err { color: var(--bad); min-height: 1em; margin: 0; }
 .g-ava { border-radius: 50%; flex: none; object-fit: cover; box-shadow: 0 0 0 2px rgba(3, 191, 181, .5); }
 .g-ini { width: 48px; height: 48px; display: grid; place-items: center; background: var(--teal2); color: #fff; font: 900 20px var(--race); }
+/* Mock test: "Coming up at Theta" dropdown */
+.thup > summary::-webkit-details-marker { display: none; }
+.thup > summary::marker { content: ''; }
+.thup[open] .thchev { transform: rotate(180deg); }
+.thup > summary:active .thchev { background: rgba(167, 139, 250, .12); }
 
 /* ===== Study section ===== */
 .stabs { margin-top: 10px; }
@@ -3317,9 +3322,28 @@ A.zoomImg = zoomImg;
 const PLANNER_VIEWS = ['today', 'plan', 'pyq', 'log', 'week', 'setup', 'welcome'];
 const VIEWS = A.VIEWS = {};
 let lastDepth = 0;
+/* scroll memory: every history entry gets a key; coming back to an entry (Back, closing a question, re-render) puts the page where you left it,
+   including sideways strips (years, presets); a new entry starts at the top */
+try { history.scrollRestoration = 'manual'; } catch (e) { }
+const SCR = {}, SCRH = {}; let curKey = null, curHash = null;
+const hsc = () => [...document.querySelectorAll('#app .hscroll, #app .tblwrap, #app .chips')].map(e => e.scrollLeft);
+const dets = () => [...document.querySelectorAll('#app details')].map(d => d.open);
+function saveScroll() { if (curKey) SCR[curKey] = SCRH[curHash] = { y: scrollY, h: hsc(), d: dets() }; }
+function entryKey() { let st = history.state; if (!st || !st.k) { st = Object.assign({}, st || {}, { k: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }); try { history.replaceState(st, '', location.href); } catch (e) { } } return st.k; }
+function putScroll(s) {
+  if (!s) { window.scrollTo(0, 0); return; }
+  document.querySelectorAll('#app .hscroll, #app .tblwrap, #app .chips').forEach((e, i) => { if (s.h && s.h[i]) e.scrollLeft = s.h[i]; });
+  document.querySelectorAll('#app details').forEach((d, i) => { if (s.d && s.d[i] != null) d.open = s.d[i]; });
+  window.scrollTo(0, s.y); requestAnimationFrame(() => { if (Math.abs(scrollY - s.y) > 2) window.scrollTo(0, s.y); });
+}
+A.saveScroll = saveScroll; A.putScroll = putScroll;
+window.addEventListener('scroll', () => { clearTimeout(A._scT); A._scT = setTimeout(saveScroll, 120); }, { passive: true });
 function parseHash() { const h = location.hash || '#/home'; if (!h.startsWith('#/')) return { planner: h.slice(1) }; const [path, qs] = h.slice(2).split('?'); const parts = path.split('/').filter(Boolean); const q = {}; (qs || '').split('&').filter(Boolean).forEach(kv => { const [k, v] = kv.split('='); q[decodeURIComponent(k)] = decodeURIComponent(v || ''); }); return { name: parts[0] || 'home', args: parts.slice(1), q }; }
 const DEPTH = { home: 0, practice: 1, mock: 1, calendar: 1, stats: 1, list: 1, settings: 1, chapter: 2, q: 3, cbt: 3, result: 2, review: 3, planner: 1 };
 async function go() {
+  saveScroll(); const key = entryKey(); curKey = null;
+  { const nm = h => (h || '').split('?')[0].split('/').slice(0, 2).join('/'); if (curHash && nm(curHash) !== nm(location.hash)) A._cameFrom = curHash; }   // the page we came from (stepping between questions does not count)
+  const back = A._backTo === location.hash; A._backTo = null; const memo = () => SCR[key] || (back ? SCRH[location.hash] : null);   // closing a question returns to the list where it was   // remember where the old page was; scroll events during the render must not overwrite it
   closeSheet(); $$('.zoomer').forEach(z => z.remove());
   const r = parseHash(); const app = $('#app'), pl = $('#planner');
   document.body.classList.remove('cbt');
@@ -3329,7 +3353,7 @@ async function go() {
     $$('.plantabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + r.planner ? 'page' : 'false'));
     navMark('planner');
     if (typeof window.route === 'function') { try { window.route(); } catch (e) { console.error(e); } }
-    window.scrollTo(0, 0); return;
+    putScroll(memo()); curKey = key; curHash = location.hash; return;
   }
   pl.classList.add('hide'); app.classList.remove('hide');
   const v = VIEWS[r.name] || VIEWS.home; const d = DEPTH[r.name] ?? 1;
@@ -3338,11 +3362,13 @@ async function go() {
   try { html = await v.render(r.args, r.q); } catch (e) { console.error(e); html = `<div class="page"><div class="empty">Something went wrong: ${esc(e.message)}</div></div>`; }
   if (parseHash().name !== r.name && r.planner == null) return; // navigated meanwhile
   app.innerHTML = `<div class="view ${d < lastDepth ? 'back' : ''}">${html}</div>`; lastDepth = d;
-  navMark(v.nav || r.name); window.scrollTo(0, 0);
+  navMark(v.nav || r.name);
   animateIn(app); placeSeg(app); if (v.after) v.after(r.args, r.q);
+  putScroll(memo()); curKey = key; curHash = location.hash;
 }
 function navMark(name) { $$('#tabbar a, #side a').forEach(a => a.setAttribute('aria-current', a.dataset.nav === name ? 'page' : 'false')); const act = $('#tabbar a[aria-current="page"]'), pill = $('#tabbar .pill'); if (pill) { if (act) { pill.style.opacity = 1; pill.style.width = act.offsetWidth + 'px'; pill.style.transform = `translateX(${act.offsetLeft - 6}px)`; } else pill.style.opacity = 0; } }
 A.go = go; A.nav = h => { if (location.hash === h) go(); else location.hash = h; };
+A.navBack = h => { if (A._cameFrom === h && history.length > 1) { history.back(); return; } A._backTo = h; A.nav(h); };   // go to a page the user came from, at the place they left it
 window.addEventListener('hashchange', go);
 window.addEventListener('resize', () => { placeSeg(document); const r = parseHash(); navMark(r.planner != null ? 'planner' : ((VIEWS[r.name] || {}).nav || r.name)); });
 
@@ -3621,7 +3647,7 @@ VIEWS.q = {
     Object.assign(P, { id, sel: null, checked: false, t0: Date.now(), showOpts: false, pz: 0 });
     const ix = A.ctx.ids.indexOf(id), n = A.ctx.ids.length; const b = BANK[s];
     const pat = q.pt >= 0 && b.chapters[q.c].pats ? b.chapters[q.c].pats[q.pt] : '';
-    return `<div class="sub-${s}"><header class="appbar"><a class="iconbtn" href="${A.ctx.back}" aria-label="Back">${IC.back}</a>
+    return `<div class="sub-${s}"><header class="appbar"><a class="iconbtn" href="${A.ctx.back}" data-a="ptexit" aria-label="Back">${IC.back}</a>
       <div class="qhead meta" style="flex:1;min-width:0"><div class="meta"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${qTitle(q)} ${typeTag(q)}</b><small>${esc(b.chapters[q.c].n)} · ${ix + 1} of ${n}</small></div></div>
       <button class="timer" id="ptimer" data-a="ptimer" title="Timer — pause, reset, turn off (P)">00:00</button>
       <button class="iconbtn" data-a="reattempt" aria-label="Reset">${IC.reset}</button>
@@ -3687,7 +3713,7 @@ ACT.ptimer = () => {
 ACT.ptpause = () => { closeSheet(); ptToggle(); };
 ACT.ptreset = () => { closeSheet(); P.t0 = Date.now(); if (P.pz) P.pz = P.t0; ptPaint(); toast2('Timer reset'); };
 ACT.ptoff = () => { closeSheet(); ST.set.ptOff = !ptOff(); save(); P.t0 = Date.now(); P.pz = 0; ptPaint(); toast2(ST.set.ptOff ? 'Timer off for practice' : 'Timer on'); };
-ACT.ptexit = () => { closeSheet(); clearInterval(P.tm); A.nav(A.ctx && A.ctx.back ? A.ctx.back : '#/practice'); };
+ACT.ptexit = () => { closeSheet(); clearInterval(P.tm); A.navBack(A.ctx && A.ctx.back ? A.ctx.back : '#/practice'); };
 function step(d) { const c = A.ctx; if (!c) return; const i = c.ids.indexOf(P.id) + d; if (i < 0 || i >= c.ids.length) return; history.replaceState(null, '', '#/q/' + c.ids[i]); go(); }
 ACT.qnext = () => step(1); ACT.qprev = () => step(-1);
 document.addEventListener('keydown', e => {
@@ -3754,7 +3780,9 @@ const PRESETS = [
   { k: 'half', label: 'Half paper', sub: '36 Q · 90 min', f: mb => Object.assign(mb, { subs: ['p', 'c', 'm'], n: 36, min: 90, jee: true, type: 'any', title: 'Half paper' }) },
   { k: 'chap', label: 'Chapter test', sub: '20 Q · 40 min', f: mb => Object.assign(mb, { n: 20, min: 40, jee: false, title: 'Chapter test' }) },
 ];
-function thetaNext() { const t = today(); return A.tests().filter(x => x[1] >= t && /Theta/.test(x[2])).sort((a, b) => a[1].localeCompare(b[1]))[0]; }
+/* upcoming Theta Academy tests from the planner (T5, ADV-5, FM-2 …); tests the teacher already put online (CBT) are listed separately */
+function thetaUpcoming(days = 21) { const t = today(); return A.tests().filter(x => x[1] >= t && ddiff(t, x[1]) <= days && /Theta/.test(x[2]) && x[2] !== 'Theta CBT mock' && !x._cbt).sort((a, b) => a[1].localeCompare(b[1])); }
+function thetaNext() { return thetaUpcoming(400)[0]; }
 function applyTheta(mb, name) {
   const syl = TH[name]; if (syl) { mb.subs = Object.keys(syl); mb.ch = { p: (syl.p || []).map(x => x - 1), c: [], m: (syl.m || []).map(x => x - 1) }; mb.n = /ADV/.test(name) ? 36 : 50; mb.min = /ADV/.test(name) ? 120 : 120; mb.jee = true; }
   else { mb.subs = ['p', 'c', 'm']; mb.ch = { p: [], c: [], m: [] }; mb.n = 75; mb.min = 180; mb.jee = true; }
@@ -3773,7 +3801,11 @@ function cbtCard(st) {
     const state = a && a.submitted ? (a.result ? `<span class="tag">${a.result.total}/300</span>` : '<span class="tag">Submitted</span>') : a && a.started ? '<span class="tag bad">IN PROGRESS</span>' : '';
     return row(href, t.title, t.sub, state, a && a.submitted ? 'View analysis' : a && a.started ? 'Resume' : 'Start');
   }).join('');
-  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT${me && me.batch ? ' · Batch ' + esc(me.batch) : ''}</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${cloud}${A.cbtHint ? A.cbtHint() : ''}${rest}</div>`;
+  // upcoming Theta tests from the planner that are not online yet (T5, ADV-5 …): shown so students see what is coming, with a practice paper on that syllabus
+  const up = thetaUpcoming(14).slice(0, 5);
+  let upOpen = false; try { upOpen = localStorage.getItem('mock.upOpen') === '1'; } catch (e) { }
+  const upRows = up.length ? `<details class="thup" ${upOpen ? 'open' : ''} ontoggle="try{localStorage.setItem('mock.upOpen',this.open?'1':'0')}catch(e){}" style="border-top:1px solid rgba(255,255,255,.07)"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0 10px"><div style="min-width:0;flex:1"><div class="kicker" style="color:var(--mark)">Coming up at Theta · not online yet</div><div class="small muted">${up.length} test${up.length === 1 ? '' : 's'} in the next 2 weeks · next: <b style="color:var(--fg,#fff)">${esc(up[0][0])}</b> ${ddiff(today(), up[0][1]) === 0 ? 'today' : 'in ' + ddiff(today(), up[0][1]) + 'd'}</div></div><span class="thchev" style="flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(167,139,250,.45);color:var(--mark);transition:transform .2s"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>` + up.map(x => `<div class="row" style="padding:7px 0;flex-wrap:nowrap;gap:10px"><div style="min-width:0;flex:1"><b>${esc(x[0])}</b> <span class="small muted">· ${ddiff(today(), x[1]) === 0 ? 'today' : 'in ' + ddiff(today(), x[1]) + 'd'}</span><div class="small muted">${esc(x[2])} · ${fmtD(x[1])}${x[4] ? ' · ' + esc(x[4]) : ''}</div></div>${TH[x[0]] ? `<button class="btn sm ghost" style="flex:none" data-a="thetago" data-k="${esc(x[0])}">Practise</button>` : ''}</div>`).join('') + `<div class="tiny dim" style="padding:2px 0 4px">These open here as soon as your teacher puts them online. Practise builds a paper on that test's syllabus.</div></details>` : '';
+  return `<div class="gl" ${st('margin-top:14px;border-color:rgba(77,163,255,.45)')}><div class="row"><div><div class="kicker" style="color:#4DA3FF">Theta Academy · CBT${me && me.batch ? ' · Batch ' + esc(me.batch) : ''}</div><b style="font-size:18px">Coaching mock tests</b><div class="small muted">NTA-style exam screen · airplane mode on during the test</div></div>${teacher ? '<span class="sp"></span><a class="btn sm" href="./cbt/teacher.html">Teacher Desk</a>' : ''}</div>${cloud}${A.cbtHint ? A.cbtHint() : ''}${rest}${upRows}</div>`;
 }
 VIEWS.mock = {
   nav: 'mock',
@@ -3793,7 +3825,7 @@ VIEWS.mock = {
       ${ST.cur && ST.mocks[ST.cur] && !ST.mocks[ST.cur].done ? `<div class="gl tap" ${st('margin-top:14px;border-color:rgba(255,77,94,.5)')} data-a="resumemock"><div class="row"><span class="tag ${ST.mocks[ST.cur].paused ? '' : 'bad'}">${ST.mocks[ST.cur].paused ? 'PAUSED' : 'LIVE'}</span><b>${esc(ST.mocks[ST.cur].title)}</b><span class="small dim">${mmss(mockLeft(ST.mocks[ST.cur]))} left</span><span class="sp"></span><button class="btn sm ghost" data-a="mockpdf" data-id="${ST.cur}">${IC.dl}PDF</button><span class="btn sm pri">Resume</span></div></div>` : ''}
       ${cbtCard(st)}
       <div class="sec" ${st()}>Presets</div>
-      <div class="hscroll" ${st()}>${PRESETS.map(p => `<button class="gl tap coll ${mb.preset === p.k ? 'on' : ''}" data-a="preset" data-k="${p.k}" style="text-align:left;color:inherit"><div class="kicker">${p.sub}</div><b style="font-size:18px">${p.label}</b></button>`).join('')}${th ? `<button class="gl tap coll ${mb.preset === 'theta' ? 'on' : ''}" data-a="theta" data-k="${esc(th[0])}" style="text-align:left;color:inherit;border-color:rgba(167,139,250,.45)"><div class="kicker" style="color:var(--mark)">Theta · ${fmtD(th[1])}</div><b style="font-size:18px">${esc(th[0])} syllabus</b></button>` : ''}</div>
+      <div class="hscroll" ${st()}>${PRESETS.map(p => `<button class="gl tap coll ${mb.preset === p.k ? 'on' : ''}" data-a="preset" data-k="${p.k}" style="text-align:left;color:inherit"><div class="kicker">${p.sub}</div><b style="font-size:18px">${p.label}</b></button>`).join('')}${(thetaUpcoming(14).filter(x => TH[x[0]]).length ? thetaUpcoming(14).filter(x => TH[x[0]]) : th ? [th] : []).map(th => `<button class="gl tap coll ${mb.preset === 'theta' && mb.thetaK === th[0] ? 'on' : ''}" data-a="theta" data-k="${esc(th[0])}" style="text-align:left;color:inherit;border-color:rgba(167,139,250,.45)"><div class="kicker" style="color:var(--mark)">Theta · ${fmtD(th[1])}</div><b style="font-size:18px">${esc(th[0])} syllabus</b></button>`).join('')}</div>
       <div class="sec" ${st()}>1 · Subjects</div>
       <div class="chips" ${st()}>${SUBS.map(s => `<button class="chip ${mb.subs.includes(s) ? 'on' : ''}" data-a="mbsub" data-s="${s}"><span class="dot" style="color:${SUBJ[s].col}"></span>${SUBJ[s].name}</button>`).join('')}</div>
       <div class="sec" ${st()}>2 · Papers</div>
@@ -3814,10 +3846,11 @@ VIEWS.mock = {
     </div>`;
   }
 };
-function redraw() { const y = scrollY; const v = VIEWS[parseHash().name]; Promise.resolve(v.render(parseHash().args, parseHash().q)).then(h => { $('#app').innerHTML = `<div class="nostagger">${h}</div>`; animateIn($('#app')); placeSeg($('#app')); scrollTo(0, y); }); }
+function redraw() { A.saveScroll(); const s = { y: scrollY, h: [...document.querySelectorAll('#app .hscroll, #app .tblwrap, #app .chips')].map(e => e.scrollLeft), d: [...document.querySelectorAll('#app details')].map(d => d.open) }; const v = VIEWS[parseHash().name]; Promise.resolve(v.render(parseHash().args, parseHash().q)).then(h => { $('#app').innerHTML = `<div class="nostagger">${h}</div>`; animateIn($('#app')); placeSeg($('#app')); A.putScroll(s); }); }
 A.redraw = redraw;
 ACT.preset = el => { const p = PRESETS.find(x => x.k === el.dataset.k); p.f(A.mb); A.mb.preset = p.k; redraw(); };
-ACT.theta = el => { applyTheta(A.mb, el.dataset.k); redraw(); };
+ACT.theta = el => { applyTheta(A.mb, el.dataset.k); A.mb.thetaK = el.dataset.k; redraw(); };
+ACT.thetago = el => { applyTheta(A.mb, el.dataset.k); A.mb.thetaK = el.dataset.k; redraw(); setTimeout(() => { const b = document.querySelector('[data-a=startmock]'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120); };
 ACT.mbsub = el => { const s = el.dataset.s, mb = A.mb; mb.subs = mb.subs.includes(s) ? mb.subs.filter(x => x !== s) : [...mb.subs, s].sort((a, b) => SUBS.indexOf(a) - SUBS.indexOf(b)); if (!mb.subs.length) mb.subs = [s]; redraw(); };
 ACT.mbcoll = el => { const k = el.dataset.k, mb = A.mb; if (k === 'all') mb.colls = ['all']; else { mb.colls = mb.colls.filter(x => x !== 'all'); mb.colls = mb.colls.includes(k) ? mb.colls.filter(x => x !== k) : [...mb.colls, k]; if (!mb.colls.length) mb.colls = ['all']; } redraw(); };
 ACT.mbch = el => { const s = el.dataset.s, c = Number(el.dataset.c), a = A.mb.ch[s]; A.mb.ch[s] = a.includes(c) ? a.filter(x => x !== c) : [...a, c]; redraw(); };
@@ -4227,7 +4260,7 @@ VIEWS.list = {
     </div>`;
   }
 };
-ACT.lsub = el => { A.lsub = el.dataset.v; A.llim = 120; const h = location.hash.split('?')[0]; history.replaceState(null, '', h + (el.dataset.v ? '?s=' + el.dataset.v : '')); go(); };
+ACT.lsub = el => { A.lsub = el.dataset.v; A.llim = 120; const h = location.hash.split('?')[0]; history.replaceState(history.state, '', h + (el.dataset.v ? '?s=' + el.dataset.v : '')); go(); };
 ACT.lmore = () => { A.llim = (A.llim || 120) + 200; redraw(); };
 
 /* ---------- statistics ---------- */
@@ -4672,7 +4705,7 @@ A.cbtRows = () => {
     return { id: t.id, title: t.title, sub: t.subtitle || '', href: `./cbt/?t=${encodeURIComponent(t.id)}`, tag, btn };
   });
 };
-A.cbtHint = () => { const me = A.me(); if (!me) return ''; if (me.blocked) return '<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">You were removed from your Theta batch. Ask your teacher for help.</div>'; if (me.batch) return A.cloudTests().length ? '' : `<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">No mocks scheduled for Batch ${esc(me.batch)} yet. They appear here when your teacher publishes one.</div>`; return '<button class="row" data-a="editprofile" style="width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);color:inherit;padding:10px 0;text-align:left;cursor:pointer"><div class="small"><b>Theta Academy student?</b> <span class="muted">Add your batch join code to see coaching mocks.</span></div><span class="sp"></span><span class="btn sm">Add code</span></button>'; };
+A.cbtHint = () => { const me = A.me(); if (!me) return ''; if (me.blocked) return '<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">You were removed from your Theta batch. Ask your teacher for help.</div>'; if (me.batch) return A.cloudTests().length ? '' : `<div class="small muted" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.07)">No mocks online for Batch ${esc(me.batch)} yet. They appear here when your teacher publishes one.</div>`; return '<button class="row" data-a="editprofile" style="width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);color:inherit;padding:10px 0;text-align:left;cursor:pointer"><div class="small"><b>Theta Academy student?</b> <span class="muted">Add your batch join code to see coaching mocks.</span></div><span class="sp"></span><span class="btn sm">Add code</span></button>'; };
 
 /* ===== Study (chemistry): master-file chapters rebuilt as interactive theory, cards, drills and PYQ practice ===== */
 const SCH = [ // master-file chapters; data in study/c/<id>.json  (br: phy / inorg / org)
@@ -5498,6 +5531,14 @@ function xpAttach(root) {
   });
 }
 let XP = null;
+/* freeze the page behind the pop-up without losing its place: overflow:hidden alone resets the scroll to the top, so pin the body at the current offset and put it back on close */
+let XPY = null, XPCSS = '';
+function xpLock(on) {
+  const H = document.documentElement, B = document.body;
+  if (on) { if (XPY != null) return; XPY = scrollY; XPCSS = B.style.cssText; B.style.position = 'fixed'; B.style.top = -XPY + 'px'; B.style.left = '0'; B.style.right = '0'; B.style.width = '100%'; H.classList.add('xp-lock'); return; }
+  if (XPY == null) return; const y = XPY; XPY = null; H.classList.remove('xp-lock'); B.style.cssText = XPCSS;
+  const sb = H.style.scrollBehavior; H.style.scrollBehavior = 'auto'; window.scrollTo(0, y); H.style.scrollBehavior = sb;
+}
 /* a static copy of the card, answers shown; buttons inside it act on the real card and the copy refreshes */
 function xpClone(el) {
   const cl = el.cloneNode(true); cl.removeAttribute('id'); $$('.xp-btn', cl).forEach(x => x.remove()); cl.classList.add('xp-clone');
@@ -5520,7 +5561,7 @@ function xpOpen(el) {
   let ph = null;
   if (live) { ph = document.createElement('div'); ph.className = 'xp-ph'; ph.style.height = r.height + 'px'; el.parentNode.insertBefore(ph, el); body.appendChild(el); el.classList.add('xp-live'); }
   else { body.appendChild(xpClone(el)); }
-  document.documentElement.classList.add('xp-lock');
+  xpLock(true);
   const f = card.getBoundingClientRect(); const sx = r.width / f.width, sy = r.height / f.height;
   card.style.transformOrigin = '0 0'; card.style.transform = `translate(${r.left - f.left}px, ${r.top - f.top}px) scale(${sx}, ${sy})`; card.style.opacity = '.4';
   requestAnimationFrame(() => requestAnimationFrame(() => { ov.classList.add('open'); card.style.transform = ''; card.style.opacity = ''; }));
@@ -5530,7 +5571,7 @@ function xpOpen(el) {
 }
 function xpClose(now) {
   if (!XP) return; const { ov, el, ph, live } = XP; XP = null;
-  const done = () => { if (live && ph) { el.classList.remove('xp-live'); ph.parentNode.insertBefore(el, ph); ph.remove(); const st = [...VZRUN].find(s => s.el === el); if (st) { st.dirty = 1; st.kick && st.kick(); } } ov.remove(); document.documentElement.classList.remove('xp-lock'); };
+  const done = () => { if (live && ph) { el.classList.remove('xp-live'); ph.parentNode.insertBefore(el, ph); ph.remove(); const st = [...VZRUN].find(s => s.el === el); if (st) { st.dirty = 1; st.kick && st.kick(); } } ov.remove(); xpLock(false); };
   if (now) return done(); ov.classList.remove('open'); ov.classList.add('closing'); setTimeout(done, 260);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') xpClose(); });
