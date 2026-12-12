@@ -71,11 +71,15 @@ export async function analyse(doc) {
     // section banners ("PHYSICS – SECTION A") are hard stops; they also tell the subject/section
     P.stops = [];
     for (const l of P.lines) {
-      const t = l.text;
-      if (/SECTION\s*[-–—]?\s*[AB]\b/i.test(t) && l.y > P.top && l.y < P.bot) {
+      if (!/SECTION/i.test(l.text) || l.y <= P.top || l.y >= P.bot) continue;
+      // a page line can join text from both columns at the same height: read each column's part on its own
+      for (let c = 0; c < Math.max(1, colX.length); c++) {
+        const its = colX.length > 1 ? l.items.filter(i => colOf(i.x) === c) : l.items;
+        const t = its.map(i => i.s).join(' ');
+        if (!its.length || !/SECTION\s*[-–—]?\s*[AB]\b/i.test(t)) continue;
         const sub = (SUBJ.find(([, re]) => re.test(t)) || [null])[0];
         const sec = /SECTION\s*[-–—]?\s*B/i.test(t) ? 'B' : 'A';
-        P.stops.push({ c: colOf(l.items[0].x), y: l.y - l.items[0].fs - 4, base: l.y, sub, sec, x: l.items[0].x });
+        P.stops.push({ c: colOf(its[0].x), y: l.y - Math.max(...its.map(i => i.fs)) - 4, base: l.y, sub, sec, x: its[0].x });
       }
     }
   }
