@@ -2,7 +2,7 @@
    A test is a "paper pack": pack.json (questions as images cut from the teacher's PDF, sections, marking, rules, key)
    + one image per question. Everything is downloaded into this device's cache before the test, so the test runs with
    airplane mode on. Responses are kept on the device every second (a crash or reload resumes the test). */
-import { unlock } from './paperlock.js?v=3a336d7d';
+import { unlock } from './paperlock.js?v=20acf6c5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,7 +25,7 @@ let LOCALIMG = null, CLOUD = null;
 const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
 async function cloudPack(id) {
   const FB = await import('../fb/fb.js?v=e8848167');
-  const store = await import('./store.js?v=3a336d7d');
+  const store = await import('./store.js?v=20acf6c5');
   const u = await FB.ready();
   if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');
   let meta = null;
@@ -53,7 +53,7 @@ async function unlockPaper(code) {
 async function getPack() {
   if (QS.get('t')) return cloudPack(QS.get('t'));
   if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
-    const { getTest } = await import('./store.js?v=3a336d7d');
+    const { getTest } = await import('./store.js?v=20acf6c5');
     const rec = await getTest(QS.get('local'));
     if (!rec) throw new Error('This test is not saved on this device.');
     PACK = rec.pack; LOCALIMG = rec.images;

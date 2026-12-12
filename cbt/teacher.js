@@ -1,10 +1,10 @@
 /* Teacher Desk: sign in with a Theta teacher Google account → upload a paper (+ solutions) PDF → check →
    schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
    Students tab: batch join codes and every student's profile. */
-import * as P from './paperproc.js?v=3a336d7d';
+import * as P from './paperproc.js?v=20acf6c5';
 import * as FB from '../fb/fb.js?v=e8848167';
-import { lock } from './paperlock.js?v=3a336d7d';
-import { buildReport, mime, series } from './report.js?v=3a336d7d';
+import { lock } from './paperlock.js?v=20acf6c5';
+import { buildReport, mime, series } from './report.js?v=20acf6c5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

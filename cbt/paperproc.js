@@ -273,7 +273,7 @@ export async function solutionNotes(doc) {
   const flush = () => {
     if (q == null || !buf.length) return;
     let t = tidy(buf.filter(l => words(l) >= 2).join(' '));
-    const sents = t.match(/[^.!?]+(?:[.!?](?=\s|$)|$)/g) || [t];
+    const sents = t.match(/(?:[^.!?]|[.!?](?!\s|$))+(?:[.!?]+|$)/g) || [t];   // a '.' inside a number (pKa 3.9) or 'e.g.' does not end the sentence
     let out = ''; for (const x of sents) { out += x; if (out.trim().length >= 60) break; }
     out = out.trim(); if (out.length > 240) out = out.slice(0, 237).replace(/\s+\S*$/, '') + '…';
     if (out) notes[q] = out;
