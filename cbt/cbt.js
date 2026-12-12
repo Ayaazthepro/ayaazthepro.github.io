@@ -2,7 +2,7 @@
    A test is a "paper pack": pack.json (questions as images cut from the teacher's PDF, sections, marking, rules, key)
    + one image per question. Everything is downloaded into this device's cache before the test, so the test runs with
    airplane mode on. Responses are kept on the device every second (a crash or reload resumes the test). */
-import { unlock } from './paperlock.js?v=c6ce53c5';
+import { unlock } from './paperlock.js?v=38fb6f4d';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,8 +22,8 @@ const log = (type, detail, bad = false) => { ATT.log.push({ t: Date.now(), type,
 let LOCALIMG = null, CLOUD = null;
 const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
 async function cloudPack(id) {
-  const FB = await import('../fb/fb.js?v=9cf07d2b');
-  const store = await import('./store.js?v=c6ce53c5');
+  const FB = await import('../fb/fb.js?v=5a765a4b');
+  const store = await import('./store.js?v=38fb6f4d');
   const u = await FB.ready();
   if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');
   let meta = null;
@@ -51,21 +51,14 @@ async function unlockPaper(code) {
 async function getPack() {
   if (QS.get('t')) return cloudPack(QS.get('t'));
   if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
-    const { getTest } = await import('./store.js?v=c6ce53c5');
+    const { getTest } = await import('./store.js?v=38fb6f4d');
     const rec = await getTest(QS.get('local'));
     if (!rec) throw new Error('This test is not saved on this device.');
     PACK = rec.pack; LOCALIMG = rec.images;
     if (QS.get('preview')) { PACK.preview = true; PACK.demo = true; }
     return;
   }
-  const src = QS.get('pack') || 'packs/fm1/pack.json';
-  BASE = new URL(src, location.href).href.replace(/[^/]*$/, '');
-  const cache = 'caches' in window ? await caches.open('cbt-pack') : null;
-  let res;
-  try { res = await fetch(src, { cache: 'no-cache' }); if (!res.ok) throw 0; if (cache) cache.put(src, res.clone()); }
-  catch (e) { res = cache && await cache.match(src); }
-  if (!res) throw new Error('This test could not be downloaded. Connect to the internet once to download it.');
-  PACK = await res.json();
+  throw new Error('Open your test from Mock test in the app.');
 }
 async function getImages(onp) {
   if (CLOUD) {
@@ -210,7 +203,7 @@ async function readyScreen(name) {
     ${PACK.startCode ? `<div class="field"><label class="note">Start code (your teacher reads it out)</label><input id="code" inputmode="numeric" maxlength="8" placeholder="e.g. 482193">${PACK.preview ? `<span class="note">Teacher test run: the code is <b>${esc(PACK.previewCode || PACK.startCode)}</b></span>` : ''}</div>` : ''}
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <button class="btn g big" id="start" disabled>Start the test</button>
-      ${PACK.demo && R.requireOffline ? `<button class="link" id="skipnet">${PACK.preview ? 'Teacher test run' : 'Demo only'}: start without airplane mode</button>` : ''}
+      ${PACK.preview && R.requireOffline ? `<button class="link" id="skipnet">Teacher test run: start without airplane mode</button>` : ''}
     </div>
     <p class="note" id="why" style="margin-top:8px"></p></div></div>`;
   let dl = false, skipNet = false, codeMsg = '', unlocking = false;
@@ -220,7 +213,7 @@ async function readyScreen(name) {
     const need = R.requireOffline && !skipNet;
     $('#r-net').innerHTML = need
       ? (off ? `<span class="ok">✓</span> Airplane mode is on (no internet).` : `<span class="no">✗</span> Internet is on. <b>Turn on airplane mode</b> (phone) or <b>switch off Wi-Fi</b> (laptop) after the paper finishes downloading.`)
-      : `<span class="note">–</span> Internet check skipped (demo).`;
+      : `<span class="note">–</span> Internet check skipped (teacher test run).`;
     const W = window_();
     const ok = dl && (!need || off) && W.open;
     if (unlocking) return;
@@ -598,7 +591,7 @@ function showResult(fresh) {
   html += `<div class="card"><h2>Test log</h2><ul class="vlog">${ATT.log.map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul>
     <p class="note">Warnings: ${ATT.leaves}. This log goes to your teacher with your responses.</p></div>
     <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><a class="btn b big" href="../#/home" style="text-decoration:none">Back to the app</a>
-    ${PACK.demo ? `<button class="btn big" id="again">${PACK.preview ? 'Test-run again' : 'Take this demo again'}</button>` : ''}${PACK.preview ? `<a class="btn big" href="teacher.html" style="text-decoration:none">Back to Teacher Desk</a>` : ''}</div></div>`;
+    ${PACK.preview ? `<button class="btn big" id="again">Test-run again</button>` : ''}${PACK.preview ? `<a class="btn big" href="teacher.html" style="text-decoration:none">Back to Teacher Desk</a>` : ''}</div></div>`;
   APP.innerHTML = html;
   if (R) $$('.chip[data-n]').forEach(b => b.onclick = () => review(+b.dataset.n));
   if ($('#again')) $('#again').onclick = () => { localStorage.removeItem(LSK(PACK.id)); location.reload(); };

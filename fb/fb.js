@@ -107,6 +107,20 @@ export async function publishTest(meta, cipher, keyDoc, onp) {
   await b.commit(); onp && onp(n + 1, n + 1);
   return id;
 }
+/* move a published test to a new time (or switch between a fixed start and a window); students' apps pick it up next time they are online */
+export async function reschedule(t, s, startCode) {
+  const win = s.mode === 'window';
+  const patch = { mode: s.mode, startAt: s.startAt, closeAt: win ? s.closeAt : null, lateMin: win ? 0 : s.lateMin, duration: s.duration, subtitle: s.subtitle || t.subtitle || '',
+    openAt: Timestamp.fromMillis(win ? s.startAt : s.startAt - 60 * 60000),
+    endAt: Timestamp.fromMillis(win ? s.closeAt : s.startAt + (s.lateMin + s.duration) * 60000), rescheduled: Date.now() };
+  const b = writeBatch(db);
+  b.update(doc(db, 'tests', t.id), patch);
+  if (win) b.set(doc(db, 'tests', t.id, 'open', 'c'), { code: startCode }); else b.delete(doc(db, 'tests', t.id, 'open', 'c'));
+  const m = Object.assign({}, t, patch);
+  for (const B of t.batches) b.set(doc(db, 'batches', B), { tests: { [t.id]: sumOf(m) } }, { merge: true });
+  await b.commit();
+  return m;
+}
 export async function listTests() {
   const s = await getDocs(collection(db, 'tests'));
   return s.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(t => t.status !== 'deleted').sort((a, b) => b.startAt - a.startAt);

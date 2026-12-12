@@ -1,9 +1,9 @@
 /* Teacher Desk: sign in with a Theta teacher Google account → upload a paper (+ solutions) PDF → check →
    schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
    Students tab: batch join codes and every student's profile. */
-import * as P from './paperproc.js?v=c6ce53c5';
-import * as FB from '../fb/fb.js?v=9cf07d2b';
-import { lock } from './paperlock.js?v=c6ce53c5';
+import * as P from './paperproc.js?v=38fb6f4d';
+import * as FB from '../fb/fb.js?v=5a765a4b';
+import { lock } from './paperlock.js?v=38fb6f4d';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,9 +65,11 @@ async function testsTab() {
       <td>${t.mode === 'window' ? '<span class="note">unlocks by itself</span>' : `<b style="font:800 16px ui-monospace,monospace;letter-spacing:2px;color:var(--blue)">${esc(keys[i].startCode || '—')}</b>`}</td>
       <td>${t.keyReleased || auto ? '<span class="pill ok">Released</span>' : '<span class="pill">Hidden</span>'}<div class="note">${t.keyRelease === 'instant' ? 'right after each student submits' : t.keyRelease === 'end' ? 'when the test window ends' : 'when you release it'}</div></td>
       <td style="white-space:nowrap">${t.keyRelease === 'manual' || t.keyReleased ? `<button class="btn ${t.keyReleased ? '' : 'g'}" data-rel="${i}">${t.keyReleased ? 'Hide key' : 'Release key'}</button>` : ''}
-        <button class="btn b" data-run="${t.id}">Test run</button><button class="btn" data-res="${t.id}">Results</button><button class="btn" data-del="${i}">Delete</button></td></tr>`; }).join('')}</table>`
+        <button class="btn" data-rs="${i}">Reschedule</button><button class="btn b" data-run="${t.id}">Test run</button><button class="btn" data-res="${t.id}">Results</button><button class="btn" data-del="${i}">Delete</button></td></tr>`; }).join('')}</table>`
       : `<div class="empty">No tests yet. Press <b>+ New test</b> to upload a paper.</div>`}
-    <div class="info">Students of the chosen batches see each test in their app and calendar. The paper downloads to their device from 60 minutes before the start and stays locked until they type the start code you read out.</div></div>`);
+    <div class="info">Students of the chosen batches see each test in their app and calendar. The paper downloads to their device from 60 minutes before the start and stays locked until they type the start code you read out.
+    <b>Reschedule</b> moves a test (or turns it into a window): the new time shows in every student's calendar and Mock test list the next time their app is online. A test named after a planner test (FM-2, T5, Mock 3 …) also moves that test in their planner and Marks log.</div></div>`);
+  $$('[data-rs]').forEach(b => b.onclick = () => { const i = +b.dataset.rs; rescheduleDlg(list[i], keys[i].startCode); });
   $$('[data-rel]').forEach(b => b.onclick = async () => {
     const t = list[+b.dataset.rel]; b.disabled = true;
     try {
@@ -79,6 +81,54 @@ async function testsTab() {
   $$('[data-run]').forEach(b => b.onclick = () => { location.href = `./?t=${encodeURIComponent(b.dataset.run)}&preview=1`; });
   $$('[data-res]').forEach(b => b.onclick = () => { RES_T = b.dataset.res; TAB = 'results'; render(); });
   $$('[data-del]').forEach(b => b.onclick = async () => { const t = list[+b.dataset.del]; if (!confirm(`Delete "${t.title}"? Students stop seeing it. Results already sent are kept.`)) return; await FB.hideTest(t); render(); });
+}
+
+/* ---------------- reschedule a published test ---------------- */
+function rescheduleDlg(t, startCode) {
+  const iso = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const hm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const w0 = t.mode === 'window', close0 = t.closeAt || t.startAt + 2 * 86400000;
+  const d = document.createElement('div'); d.className = 'ov';
+  d.innerHTML = `<div class="dlg"><h2>Reschedule: ${esc(t.title)}</h2>
+    <p class="note">Now: ${w0 ? `window ${dt(t.startAt)} ${tm(t.startAt)} → ${dt(t.closeAt)} ${tm(t.closeAt)}` : `${dt(t.startAt)} ${tm(t.startAt)}, late start ${t.lateMin} min`} · ${t.duration} min · Batch ${t.batches.map(esc).join(', ')}</p>
+    <div class="radio modes">
+      <label><input type="radio" name="rmd" value="fixed" ${w0 ? '' : 'checked'}> <b>Fixed start</b> — you read out the start code <b>${esc(startCode || '—')}</b></label>
+      <label><input type="radio" name="rmd" value="window" ${w0 ? 'checked' : ''}> <b>Window</b> — any time between two times, no start code</label></div>
+    <div class="form" id="r-fixed" style="margin-top:10px">
+      <label>Date<input id="r-dt" type="date" value="${iso(t.startAt)}"></label><label>Start time<input id="r-tm" type="time" value="${hm(t.startAt)}"></label>
+      <label>Late start allowed (minutes)<input id="r-lt" type="number" min="0" max="120" value="${w0 ? 15 : t.lateMin}"></label></div>
+    <div class="form" id="r-win" style="margin-top:10px">
+      <label>Opens on<input id="r-od" type="date" value="${iso(t.startAt)}"></label><label>Opens at<input id="r-ot" type="time" value="${hm(t.startAt)}"></label>
+      <label>Closes on<input id="r-cd" type="date" value="${iso(close0)}"></label><label>Closes at<input id="r-ct" type="time" value="${hm(close0)}"></label></div>
+    <div class="form" style="margin-top:10px"><label>Duration (minutes)<input id="r-du" type="number" min="10" max="300" value="${t.duration}"></label></div>
+    <p class="note" id="r-msg" style="margin-top:10px"></p>
+    <div class="acts" style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px"><button class="btn" id="r-no">Cancel</button><button class="btn g" id="r-ok">Save new time</button></div></div>`;
+  document.body.appendChild(d);
+  const mode = () => d.querySelector('[name=rmd]:checked').value;
+  const sync = () => { const w = mode() === 'window'; d.querySelector('#r-fixed').style.display = w ? 'none' : ''; d.querySelector('#r-win').style.display = w ? '' : 'none'; };
+  d.querySelectorAll('[name=rmd]').forEach(r => r.onchange = sync); sync();
+  d.querySelector('#r-no').onclick = () => d.remove();
+  d.querySelector('#r-ok').onclick = async () => {
+    const msg = h => { d.querySelector('#r-msg').innerHTML = h; }; const v = id => d.querySelector(id).value;
+    const M = mode(), du = +v('#r-du') || t.duration; let s;
+    if (M === 'window') {
+      const o = new Date(`${v('#r-od')}T${v('#r-ot')}`), c = new Date(`${v('#r-cd')}T${v('#r-ct')}`);
+      if (isNaN(o) || isNaN(c)) return msg('<b style="color:var(--red)">Set when the window opens and closes.</b>');
+      if (c <= o) return msg('<b style="color:var(--red)">The window must close after it opens.</b>');
+      if (c.getTime() < Date.now()) return msg('<b style="color:var(--red)">That window has already closed.</b>');
+      s = { mode: 'window', startAt: o.getTime(), closeAt: c.getTime(), lateMin: 0, duration: du };
+    } else {
+      const st = new Date(`${v('#r-dt')}T${v('#r-tm')}`); if (isNaN(st)) return msg('<b style="color:var(--red)">Set the date and start time.</b>');
+      if (!startCode) return msg('<b style="color:var(--red)">This test has no start code, so it can only run as a window.</b>');
+      s = { mode: 'fixed', startAt: st.getTime(), closeAt: null, lateMin: +v('#r-lt') || 0, duration: du };
+      if (st.getTime() + s.lateMin * 60000 < Date.now() && !confirm('This start time is already over. Save anyway?')) return;
+    }
+    s.subtitle = `Theta Academy · Batch ${t.batches.join(', ')} · ${M === 'window' ? 'open till ' + new Date(s.closeAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : new Date(s.startAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    if (!navigator.onLine) return msg('<b style="color:var(--red)">You are offline. Connect to the internet to save.</b>');
+    d.querySelector('#r-ok').disabled = true; msg('Saving…');
+    try { await FB.reschedule(t, s, startCode); d.remove(); render(); }
+    catch (e) { d.querySelector('#r-ok').disabled = false; msg(`<b style="color:var(--red)">Could not save: ${esc(e.message)}</b>`); }
+  };
 }
 
 /* ---------------- New test ---------------- */
