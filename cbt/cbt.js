@@ -2,7 +2,7 @@
    A test is a "paper pack": pack.json (questions as images cut from the teacher's PDF, sections, marking, rules, key)
    + one image per question. Everything is downloaded into this device's cache before the test, so the test runs with
    airplane mode on. Responses are kept on the device every second (a crash or reload resumes the test). */
-import { unlock } from './paperlock.js?v=20acf6c5';
+import { unlock } from './paperlock.js?v=ca5d0e49';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,16 +16,16 @@ const showCode = c => { c = normCode(c); return c.length === 8 ? c.slice(0, 4) +
 const isPhone = () => matchMedia('(max-width:900px)').matches;
 
 /* ---------- storage ---------- */
-const save = () => { try { localStorage.setItem(LSK(PACK.id), JSON.stringify(ATT)); } catch (e) { } };
+const save = () => { try { if (ATT) ATT.ts = Date.now(); localStorage.setItem(LSK(PACK.id), JSON.stringify(ATT)); } catch (e) { } };
 const loadAtt = () => { try { return JSON.parse(localStorage.getItem(LSK(PACK.id)) || 'null'); } catch (e) { return null; } };
-const log = (type, detail, bad = false) => { ATT.log.push({ t: Date.now(), type, detail, bad }); save(); };
+const log = (type, detail, bad = false, extra) => { if (ATT.log.length < 3000) ATT.log.push(Object.assign({ t: Date.now(), type, detail, bad }, extra || {})); save(); };   // extra: secs (time away), counted (chance used), net ('on'/'off'), q (question number)
 
 /* ---------- loading the pack into the device cache ---------- */
 let LOCALIMG = null, CLOUD = null;
 const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
 async function cloudPack(id) {
   const FB = await import('../fb/fb.js?v=e8848167');
-  const store = await import('./store.js?v=20acf6c5');
+  const store = await import('./store.js?v=ca5d0e49');
   const u = await FB.ready();
   if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');
   let meta = null;
@@ -53,7 +53,7 @@ async function unlockPaper(code) {
 async function getPack() {
   if (QS.get('t')) return cloudPack(QS.get('t'));
   if (QS.get('local')) {   // a test the teacher published on this device (before Firebase)
-    const { getTest } = await import('./store.js?v=20acf6c5');
+    const { getTest } = await import('./store.js?v=ca5d0e49');
     const rec = await getTest(QS.get('local'));
     if (!rec) throw new Error('This test is not saved on this device.');
     PACK = rec.pack; LOCALIMG = rec.images;
@@ -102,7 +102,18 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 const FS_OK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 const reqFS = () => { const e = document.documentElement; try { const p = (e.requestFullscreen || e.webkitRequestFullscreen).call(e); return p && p.catch ? p.catch(() => { }) : p; } catch (er) { } };
 const exitFS = () => { try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { } };
-const rules = () => Object.assign({ requireOffline: true, maxLeaves: 3, netGrace: 10 }, PACK.rules || {});
+const rules = () => {
+  const R = Object.assign({ requireOffline: true, maxLeaves: 5, grace: 30 }, PACK.rules || {});
+  if (!R.v && (R.maxLeaves == null || R.maxLeaves === 3)) R.maxLeaves = 5;   // papers published before chances existed used the old default of 3
+  R.grace = R.grace || 30; R.netGrace = R.grace; return R;
+};
+const chancesLeft = () => Math.max(0, rules().maxLeaves - ATT.leaves);
+/* one chance used (absence of 30 s or more, internet left on 30 s, or the page reopened after a long gap); true when the test was submitted */
+function useChance(kind, what, extra) {
+  ATT.leaves++; log(kind, `${what} — chance ${ATT.leaves} of ${rules().maxLeaves} used`, true, Object.assign({ counted: true }, extra || {})); save();
+  if (ATT.leaves > rules().maxLeaves) { submit(kind === 'internet' ? 'internet' : 'left'); return true; }
+  return false;
+}
 const marking = t => (PACK.marking || {})[t] || [4, -1];
 
 /* test window: the start time the teacher set, and how late a student may still start */
@@ -176,8 +187,8 @@ function introScreen() {
     <ol>
       ${PACK.mode === 'window' && !PACK.preview ? `<li><b>This test is open until ${whenS(PACK.closeAt)}.</b> Start it any time before then. It must be finished by the closing time${PACK.closeAt - Date.now() < PACK.duration * 60000 ? ` — <b style="color:var(--red)">if you start now you get only ${Math.max(0, Math.floor((PACK.closeAt - Date.now()) / 60000))} minutes</b>` : ''}. You get one attempt.</li>` : ''}
       <li><b>You need the start code from your teacher to open the paper.</b>${PACK.mode === 'window' && !PACK.preview ? ' Your teacher shares it in class or on the batch group.' : ' It is given out at the start time.'}</li>
-      ${R.requireOffline ? `<li><b>Airplane mode (or Wi-Fi off) must stay on for the whole test.</b> If the internet comes back, a ${R.netGrace}-second warning appears; if it is still on when the warning ends, <b>the test is submitted automatically</b>.</li>` : ''}
-      <li>The test runs in full screen. Leaving it (switching apps or tabs, minimising, pressing Esc) gives a warning; after <b>${R.maxLeaves} warnings the test is submitted automatically</b>. Every exit is recorded for your teacher.</li>
+      ${R.requireOffline ? `<li><b>Airplane mode (or Wi-Fi off) must stay on for the whole test.</b> If the internet comes back, switch it off again within ${R.grace} seconds.</li>` : ''}
+      <li>The test runs in full screen. <b>You have ${R.maxLeaves} chances.</b> Leaving the test screen (another app, a phone call, minimising, locking the screen)${R.requireOffline ? ' or turning the internet on' : ''} for <b>under ${R.grace} seconds</b> only gives a warning. ${R.grace} seconds or more uses one chance. Once all ${R.maxLeaves} are used, the next one <b>submits the test automatically</b>. The clock never stops, and every exit is recorded for your teacher.</li>
       <li>Copying, right-click, printing and screenshots are disabled. Do not refresh or close this page; if the device restarts, open the test again and it resumes where you stopped (the clock keeps running).</li>
     </ol>
     <label class="chk"><input type="checkbox" id="agree"> I have read and understood the instructions. All computer hardware allotted to me is in proper working condition. I agree that I am not carrying any prohibited gadget, and I will follow the rules of this test.</label>
@@ -270,9 +281,10 @@ function resumeScreen() {
     .catch(e => { $('#st').textContent = 'The paper is not saved on this device any more: ' + e.message; });
   $('#res').onclick = async () => {
     await reqFS();
-    ATT.leaves++; log('resume', 'Test page was closed or reloaded and then resumed', true);
     if (Date.now() >= ATT.endAt) return submit('time');
-    if (ATT.leaves > rules().maxLeaves) return submit('left');
+    const gap = ATT.ts ? (Date.now() - ATT.ts) / 1000 : 1e9;
+    if (gap < rules().grace) log('resume', `Test page was closed or reloaded and reopened after ${mmss(gap)} — under ${rules().grace} s, no chance used`, true, { secs: Math.round(gap), counted: false });
+    else if (useChance('resume', `Test page was closed or reloaded and reopened after ${mmss(Math.min(gap, 359999))}`, { secs: Math.round(Math.min(gap, 359999)) })) return;
     examScreen();
   };
 }
@@ -392,9 +404,18 @@ function renderPal() {
   $$('#pgrid [data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
 }
 
+const aLab = (q, a) => q.type === 'num' ? String(a) : `option (${a})`;
+function qlog(q, prevA, prevM) {   // what changed on this question: answered / changed / cleared / marked for review / unmarked
+  const has = v => v != null && v !== '', a = ATT.ans[q.n], m = !!ATT.mark[q.n], n = q.n, out = [];
+  if (!has(prevA) && has(a)) out.push(`answered ${aLab(q, a)}`);
+  else if (has(prevA) && has(a) && String(prevA) !== String(a)) out.push(`changed ${aLab(q, prevA)} → ${aLab(q, a)}`);
+  else if (has(prevA) && !has(a)) out.push(`response cleared (was ${aLab(q, prevA)})`);
+  if (!prevM && m) out.push('marked for review'); else if (prevM && !m) out.push('review mark removed');
+  if (out.length) log('q', `Q${n} — ${out.join(', ')}`, false, { q: n, a: has(a) ? a : null, m });
+}
 function act(kind) {
-  const q = Q();
-  if (kind === 'clear') { DRAFT = null; delete ATT.ans[q.n]; save(); renderQ(); renderPal(); return; }
+  const q = Q(), prevA = ATT.ans[q.n], prevM = !!ATT.mark[q.n];
+  if (kind === 'clear') { DRAFT = null; delete ATT.ans[q.n]; qlog(q, prevA, prevM); save(); renderQ(); renderPal(); return; }
   if (q.type === 'num' && DRAFT != null && (kind === 'saveNext' || kind === 'saveMark')) {
     if (!/^-?\d+(\.\d+)?$/.test(DRAFT)) { $('#uns').textContent = 'Enter a valid number before saving.'; return; }
   }
@@ -402,7 +423,7 @@ function act(kind) {
     if (DRAFT == null || DRAFT === '') delete ATT.ans[q.n]; else ATT.ans[q.n] = DRAFT;
     ATT.mark[q.n] = kind === 'saveMark';
   } else if (kind === 'markNext') ATT.mark[q.n] = true;
-  save();
+  qlog(q, prevA, prevM); save();
   if (CUR < PACK.questions.length - 1) go(CUR + 1); else { renderQ(); renderPal(); }
 }
 
@@ -443,25 +464,33 @@ function back() {
   if (!AWAY || ATT.submitted) return;
   const secs = (Date.now() - AWAY.t) / 1000, why = AWAY.why; AWAY = null;
   if (secs < 0.4 && why !== 'Exited full screen') return;
-  ATT.leaves++; log('leave', `${why} — ${mmss(secs)}`, true);
-  const R = rules();
-  if (ATT.leaves > R.maxLeaves) return submit('left');
-  overlay(`<div class="dlg warn"><h2>Warning ${ATT.leaves} of ${R.maxLeaves}</h2>
-    <p><b>${esc(why)}</b>${secs >= 1 ? ` for ${mmss(secs)}` : ''}. This has been recorded.</p>
-    <p>${ATT.leaves === R.maxLeaves ? '<b>This is your last warning.</b> Leaving the test screen once more submits your test automatically.' : `After ${R.maxLeaves} warnings the test is submitted automatically.`}</p>
+  const R = rules(); let head, body;
+  if (secs < R.grace) {
+    log('leave', `${why} — ${mmss(secs)} (under ${R.grace} s, no chance used)`, true, { secs: Math.round(secs * 10) / 10, counted: false }); save();
+    head = 'Warning — no chance used';
+    body = `<p><b>${esc(why)}</b>${secs >= 1 ? ` for ${mmss(secs)}` : ''}. This has been recorded.</p><p>Under ${R.grace} seconds does not use a chance. <b>${chancesLeft()} of ${R.maxLeaves} chances left.</b></p>`;
+  } else {
+    if (useChance('leave', `${why} — away ${mmss(secs)}`, { secs: Math.round(secs) })) return;
+    head = `Chance ${ATT.leaves} of ${R.maxLeaves} used`;
+    body = `<p><b>${esc(why)}</b> for ${mmss(secs)}. This has been recorded.</p><p>${chancesLeft() ? `<b>${chancesLeft()} chance${chancesLeft() === 1 ? '' : 's'} left.</b> Being away ${R.grace} seconds or more uses a chance.` : '<b>No chances left.</b> Leaving the test screen for ' + R.grace + ' seconds or more once more submits your test automatically.'}</p>`;
+  }
+  overlay(`<div class="dlg warn"><h2>${head}</h2>${body}
     <div class="acts"><button class="btn g big" id="ret">Return to the test</button></div></div>`);
   $('#ret').onclick = async () => { await reqFS(); closeOverlay(); };
 }
 function netOn() {
   if (!ATT || ATT.submitted || !ATT.netGuard || NET || !navigator.onLine) return;
-  const R = rules(); let left = R.netGrace; const t0 = Date.now();
-  log('internet', 'Internet came on', true);
-  overlay(`<div class="dlg warn"><h2>Internet detected</h2><p>Turn <b>airplane mode back on</b> (or switch off Wi-Fi) now.</p>
-    <div class="count" id="ncount">${left}</div><p>If the internet is still on when this reaches 0, <b>your test is submitted automatically</b>.</p></div>`, 'net');
+  const R = rules(); let left = R.grace, used = 0; const t0 = Date.now();
+  log('internet', 'Internet came on', true, { net: 'on' });
+  const msg = () => used ? `<p><b>Chance ${ATT.leaves} of ${R.maxLeaves} used.</b> ${chancesLeft() ? `Every further ${R.grace} seconds online uses another chance (${chancesLeft()} left).` : 'No chances left: if the internet is still on when this reaches 0, <b>your test is submitted automatically</b>.'}</p>`
+    : `<p>Switch it off within ${R.grace} seconds and no chance is used. <b>${chancesLeft()} of ${R.maxLeaves} chances left.</b></p>`;
+  const draw = () => overlay(`<div class="dlg warn"><h2>Internet detected</h2><p>Turn <b>airplane mode back on</b> (or switch off mobile data / Wi-Fi) now.</p>
+    <div class="count" id="ncount">${left}</div>${msg()}</div>`, 'net');
+  draw();
   NET = setInterval(() => {
-    if (!navigator.onLine) { clearInterval(NET); NET = null; closeOverlay('net'); log('internet', `Internet switched off again after ${mmss((Date.now() - t0) / 1000)}`, true); return; }
+    if (!navigator.onLine) { clearInterval(NET); NET = null; closeOverlay('net'); const t = (Date.now() - t0) / 1000; log('internet', `Internet switched off again after ${mmss(t)}${used ? '' : ` (under ${R.grace} s, no chance used)`}`, true, { net: 'off', secs: Math.round(t), counted: used > 0 }); save(); return; }
     left--; const c = $('#ncount'); if (c) c.textContent = Math.max(0, left);
-    if (left <= 0) { clearInterval(NET); NET = null; submit('internet'); }
+    if (left <= 0) { used++; if (useChance('internet', `Internet on for ${mmss((Date.now() - t0) / 1000)}`, { net: 'still on', secs: Math.round((Date.now() - t0) / 1000) })) { clearInterval(NET); NET = null; return; } left = R.grace; draw(); }
   }, 1000);
 }
 function netOff() { /* handled by the countdown */ }
@@ -590,7 +619,7 @@ function showResult(fresh) {
       <div class="rev" id="rev"><p class="note">Select a question above.</p></div></div>`;
   }
   html += `<div class="card"><h2>Test log</h2><ul class="vlog">${ATT.log.map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul>
-    <p class="note">Warnings: ${ATT.leaves}. This log goes to your teacher with your responses.</p></div>
+    <p class="note">Chances used: ${ATT.leaves} of ${rules().maxLeaves}. This log goes to your teacher with your responses.</p></div>
     <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><a class="btn b big" href="../#/home" style="text-decoration:none">Back to the app</a>
     ${PACK.preview ? `<button class="btn big" id="again">Test-run again</button>` : ''}${PACK.preview ? `<a class="btn big" href="teacher.html" style="text-decoration:none">Back to Teacher Desk</a>` : ''}</div></div>`;
   APP.innerHTML = html;

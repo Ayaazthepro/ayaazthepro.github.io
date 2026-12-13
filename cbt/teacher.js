@@ -1,10 +1,10 @@
 /* Teacher Desk: sign in with a Theta teacher Google account → upload a paper (+ solutions) PDF → check →
    schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
    Students tab: batch join codes and every student's profile. */
-import * as P from './paperproc.js?v=20acf6c5';
+import * as P from './paperproc.js?v=ca5d0e49';
 import * as FB from '../fb/fb.js?v=e8848167';
-import { lock } from './paperlock.js?v=20acf6c5';
-import { buildReport, mime, series } from './report.js?v=20acf6c5';
+import { lock } from './paperlock.js?v=ca5d0e49';
+import { buildReport, mime, series } from './report.js?v=ca5d0e49';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -350,7 +350,7 @@ async function schedule() {
     </div>
     <div class="form" style="margin-top:12px">
       <label>Duration (minutes)<input id="du" type="number" value="180" min="10" max="300"></label>
-      <label>Leave-screen warnings before auto-submit<input id="lv" type="number" value="3" min="0" max="10"></label>
+      <label>Chances before auto-submit (leaving the screen or internet on for 30 s or more; shorter is only a warning)<input id="lv" type="number" value="5" min="0" max="10"></label>
       <label>Airplane mode<select id="ap"><option value="1">Required for the whole test</option><option value="0">Not required</option></select></label>
     </div>
     <h3 style="margin-top:18px">Which batches take this test?</h3>
@@ -409,7 +409,7 @@ async function schedule() {
       const meta = { id, title: $('#ti').value.trim() || 'Test', subtitle: `Theta Academy · Batch ${batches.join(', ')} · ${M === 'window' ? 'open till ' + close.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : start.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`,
         batches, duration: +$('#du').value || 180, maxMarks: W.qs.length * 4, startAt: start.getTime(), lateMin: M === 'window' ? 0 : +$('#lt').value || 0, mode: M, closeAt: close ? close.getTime() : null,
         keyRelease: $$('[name=kr]').find(r => r.checked).value, marking: { mcq: [4, -1], num: [4, -1] },
-        rules: { requireOffline: $('#ap').value === '1', maxLeaves: +$('#lv').value || 0, netGrace: 10 }, questions, syllabus: $('#sy').value.trim() };
+        rules: { requireOffline: $('#ap').value === '1', maxLeaves: $('#lv').value === '' ? 5 : +$('#lv').value, grace: 30, v: 2 }, questions, syllabus: $('#sy').value.trim() };
       msg('Locking the paper with the start code…');
       const images = {}; for (const q of W.qs) images[q.n] = q.blob;
       const L = await lock({ questions }, images, W.code);
@@ -447,16 +447,77 @@ async function scored(t) {
   const [res, kd] = await Promise.all([FB.listResults(t.id), FB.teacherKey(t.id)]);
   const key = kd.key || {}, mk = ty => (t.marking || {})[ty] || [4, -1];
   const rows = res.map(r => {
-    let total = 0; const bySub = {}, cnt = { c: 0, w: 0 };
+    let total = 0; const bySub = {}, cnt = { c: 0, w: 0 }, per = {};
     for (const q of t.questions) {
-      const a = (r.ans || {})[q.n], c = correct(q, a, key[q.n]); let m = 0;
+      const a = (r.ans || {})[q.n], c = correct(q, a, key[q.n]); let m = 0; per[q.n] = a == null || a === '' ? null : c;
       if (c === 'bonus' || c === true) { m = mk(q.type)[0]; if (a != null && a !== '' || c === 'bonus') cnt.c++; } else if (a != null && a !== '' && c === false) { m = mk(q.type)[1]; cnt.w++; }
       total += m; bySub[q.sub] = (bySub[q.sub] || 0) + m;
     }
-    return Object.assign({}, r, { total, bySub, nc: cnt.c, nw: cnt.w, attempted: Object.values(r.ans || {}).filter(v => v != null && v !== '').length });
+    return Object.assign({}, r, { per, total, bySub, nc: cnt.c, nw: cnt.w, attempted: Object.values(r.ans || {}).filter(v => v != null && v !== '').length });
   }).sort((a, b) => b.total - a.total || (a.used || 0) - (b.used || 0));
   rows.forEach((r, i) => r.rank = i && r.total === rows[i - 1].total ? rows[i - 1].rank : i + 1);
   return rows;
+}
+
+/* ---------------- Student test log (every exit, the internet, and every answer / review mark) ---------------- */
+const mmss = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function logKind(l) {
+  if (l.type === 'q') return /marked for review|review mark removed/.test(l.detail) && !/answered|changed|cleared/.test(l.detail) ? 'mark' : 'ans';
+  if (l.type === 'leave' || l.type === 'resume') return 'away';
+  if (l.type === 'internet') return 'net';
+  return l.type === 'start' || l.type === 'submit' ? 'edge' : 'other';
+}
+function logSum(r) {
+  const L = r.log || [], g = { away: 0, short: 0, long: 0, awayS: 0, reopen: 0, net: 0, netS: 0, changed: 0, cleared: 0, marked: 0, shots: 0 };
+  for (const l of L) {
+    const k = logKind(l);
+    if (k === 'away') { g.away++; if (l.type === 'resume') g.reopen++; const counted = l.counted != null ? l.counted : l.bad; if (counted) g.long++; else g.short++;
+      const sx = l.secs != null ? l.secs : ((/(\d+):(\d+)/.exec(l.detail) || []).slice(1).reduce((a, x, i) => a + (+x) * (i ? 1 : 60), 0) || (/(\d+)s\b/.exec(l.detail) || [0, 0])[1] * 1); g.awayS += sx; }
+    if (k === 'net' && (l.net === 'on' || /came on/.test(l.detail))) g.net++;
+    if (k === 'net' && l.net === 'off') g.netS += l.secs || 0;
+    if (l.type === 'q') { if (/changed/.test(l.detail)) g.changed++; if (/cleared/.test(l.detail)) g.cleared++; if (/marked for review/.test(l.detail)) g.marked++; }
+    if (l.type === 'screenshot') g.shots++;
+  }
+  return g;
+}
+const devName = ua => { const os = /Android/i.test(ua) ? 'Android phone' : /iPhone|iPad/i.test(ua) ? 'iPhone / iPad' : /Windows/i.test(ua) ? 'Windows laptop' : /Mac OS/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'Chromebook' : /Linux/i.test(ua) ? 'Linux computer' : 'Device';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ''; return os + (br ? ' · ' + br : ''); };
+function logDlg(t, r) {
+  const L = (r.log || []).slice().sort((a, b) => a.t - b.t), g = logSum(r), t0 = r.started || (L[0] && L[0].t) || 0;
+  const max = ((t.rules || {}).maxLeaves ?? 5) === 3 && !(t.rules || {}).v ? 5 : ((t.rules || {}).maxLeaves ?? 5);
+  const how = { time: 'Time over', candidate: 'Submitted by the student', manual: 'Submitted by the student', left: 'Auto-submitted: left the screen too often', internet: 'Auto-submitted: internet left on' }[r.reason] || (r.reason || '—');
+  const tag = l => { const k = logKind(l), counted = l.counted != null ? l.counted : l.bad;
+    if (k === 'away') return counted ? `<span class="lt lt-red">${l.type === 'resume' ? 'Reopened' : 'Away'} · chance used</span>` : `<span class="lt lt-amb">${l.type === 'resume' ? 'Reopened' : 'Away'} · under 30 s</span>`;
+    if (k === 'net') return l.net === 'off' ? `<span class="lt ${l.counted ? 'lt-red' : 'lt-blu'}">Internet off</span>` : `<span class="lt ${l.counted ? 'lt-red' : 'lt-blu'}">Internet ${l.net === 'still on' ? 'still on · chance used' : 'on'}</span>`;
+    if (k === 'mark') return '<span class="lt lt-pur">Review</span>';
+    if (k === 'ans') return `<span class="lt ${/marked for review/.test(l.detail) ? 'lt-pur' : 'lt-gry'}">Answer</span>`;
+    if (k === 'edge') return `<span class="lt lt-ink">${l.type === 'start' ? 'Start' : 'Submit'}</span>`;
+    return `<span class="lt lt-red">${esc(l.type)}</span>`; };
+  const rowsH = L.map(l => `<tr data-k="${logKind(l)}"><td class="num">${new Date(l.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td class="num note">+${mmss((l.t - t0) / 1000)}</td><td>${tag(l)}</td><td>${esc(String(l.detail).replace(/by you\b/, 'by the student'))}</td></tr>`).join('');
+  const st = q => { const a = (r.ans || {})[q.n], has = a != null && a !== '', m = !!(r.mark || {})[q.n], seen = has || m || ((r.time || {})[q.n] || 0) > 0;
+    return !seen ? 'nv' : m ? (has ? 'amr' : 'mr') : (has ? 'a' : 'na'); };
+  const subs = [...new Set(t.questions.map(q => q.sub))];
+  const pal = subs.map(s => `<div class="lp-sub">${SUBN[s] || s}</div><div class="lp-grid">${t.questions.filter(q => q.sub === s).map(q => { const a = (r.ans || {})[q.n], c = (r.per || {})[q.n];
+    return `<div class="lp-q lp-${st(q)}" title="Q${q.n}"><b>${q.n}</b><span class="lp-ans">${a != null && a !== '' ? (q.type === 'num' ? esc(String(a)) : '(' + esc(String(a)) + ')') : '—'}${c === true || c === 'bonus' ? ' <i class="ok">✓</i>' : c === false ? ' <i class="no">✗</i>' : ''}</span><span class="lp-t">${mmss((r.time || {})[q.n] || 0)}</span></div>`; }).join('')}</div>`).join('');
+  const d = document.createElement('div'); d.className = 'ov';
+  d.innerHTML = `<div class="dlg logdlg"><div class="row" style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><h2 style="margin:0">${esc(r.name)} — test log</h2><p class="note" style="margin:4px 0 0">${r.roll ? 'Roll ' + esc(r.roll) + ' · ' : ''}${esc(r.batch || '')}${r.device ? ` · <span title="${esc(r.device)}">${esc(devName(r.device))}</span>` : ''}</p></div><button class="btn" data-x>Close</button></div>
+    <div class="lsum">
+      <div><b>${r.leaves || 0} / ${max}</b>chances used</div>
+      <div><b>${g.away}</b>times left the screen<span>${g.short} under 30 s · ${g.long} counted</span></div>
+      <div><b>${mmss(g.awayS)}</b>total time away${g.reopen ? `<span>page reopened ${g.reopen}×</span>` : ''}</div>
+      <div><b>${g.net}</b>internet came on${g.netS ? `<span>${mmss(g.netS)} online</span>` : ''}</div>
+      <div><b>${g.changed}</b>answers changed<span>${g.cleared} cleared · ${g.marked} marked for review</span></div>
+      <div><b style="font-size:14px">${esc(how)}</b>${r.submitted ? new Date(r.submitted).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}${g.shots ? `<span style="color:var(--red)">${g.shots} screenshot attempt${g.shots === 1 ? '' : 's'}</span>` : ''}</div>
+    </div>
+    <div class="ltabs"><button class="btn b" data-tab="tl">Timeline (${L.length})</button><button class="btn" data-tab="pal">Question palette</button></div>
+    <div data-pane="tl"><div class="lfil">${[['all', 'Everything'], ['away', 'Leaving the screen'], ['net', 'Internet'], ['ans', 'Answers'], ['mark', 'Review marks']].map(([k, l], i) => `<button class="chipb ${i ? '' : 'on'}" data-f="${k}">${l}</button>`).join('')}</div>
+      <div class="lscroll"><table class="ltl"><tr><th>Time</th><th>Into test</th><th>Event</th><th>Details</th></tr>${rowsH || '<tr><td colspan="4" class="note">No events recorded.</td></tr>'}</table></div></div>
+    <div data-pane="pal" hidden><div class="lp-key"><span class="lp-q lp-nv"></span>Not visited<span class="lp-q lp-na"></span>Not answered<span class="lp-q lp-a"></span>Answered<span class="lp-q lp-mr"></span>Marked for review<span class="lp-q lp-amr"></span>Answered &amp; marked</div><div class="lscroll">${pal}</div><p class="note">Each box: the final answer, ✓ / ✗ against the key, and time spent on the question.</p></div></div>`;
+  d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) d.remove(); };
+  d.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { d.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('b', x === b)); d.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab); });
+  d.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { d.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); const f = b.dataset.f;
+    d.querySelectorAll('.ltl tr[data-k]').forEach(tr => tr.hidden = !(f === 'all' || tr.dataset.k === f || (f === 'all' && tr.dataset.k === 'edge'))); });
+  document.body.appendChild(d);
 }
 
 /* ---------------- Results ---------------- */
@@ -475,23 +536,21 @@ async function resultsTab() {
       <span style="margin-left:auto"></span><button class="btn g" id="rm">Release results &amp; email</button><button class="btn" id="rf">Refresh</button><button class="btn b" id="csv" ${rows.length ? '' : 'disabled'}>Download CSV</button></div>
     <div class="sumrow"><div><b>${rows.length}</b>submitted</div><div><b>${missing.length}</b>not submitted yet</div><div><b>${avg}</b>average / ${t.maxMarks}</div><div><b>${rows.length ? rows[0].total : '—'}</b>top score</div>
       <div><b>${rows.filter(r => r.reason === 'internet' || r.reason === 'left').length}</b>auto-submitted</div><div><b>${t.keyReleased ? 'Released' : 'Hidden'}</b>answer key</div></div>
-    ${rows.length ? `<table class="tl"><tr><th>Rank</th><th>Student</th><th>Batch</th><th>Score</th>${subs.map(s => `<th>${SUBN[s]}</th>`).join('')}<th>Correct / wrong</th><th>Time used</th><th>Warnings</th><th>Submitted</th><th></th></tr>
+    ${rows.length ? `<table class="tl"><tr><th>Rank</th><th>Student</th><th>Batch</th><th>Score</th>${subs.map(s => `<th>${SUBN[s]}</th>`).join('')}<th>Correct / wrong</th><th>Time used</th><th>Chances used</th><th>Submitted</th><th></th></tr>
     ${rows.map((r, i) => `<tr><td><b>${r.rank}</b></td><td><b>${esc(r.name)}</b><div class="note">${r.roll ? 'Roll ' + esc(r.roll) : ''}</div></td><td>${esc(r.batch || '')}</td><td><b>${r.total}</b> / ${t.maxMarks}</td>
       ${subs.map(s => `<td>${r.bySub[s] ?? 0}</td>`).join('')}<td>${r.nc} / ${r.nw}<div class="note">${r.attempted} attempted</div></td><td>${Math.round((r.used || 0) / 60)} min</td>
-      <td>${r.leaves ? `<span class="pill bad">${r.leaves}</span>` : '0'}${r.reason === 'internet' ? '<div class="note" style="color:var(--red)">auto-submitted: internet on</div>' : r.reason === 'left' ? '<div class="note" style="color:var(--red)">auto-submitted: left the screen</div>' : r.reason === 'time' ? '<div class="note">time over</div>' : ''}</td>
+      <td>${r.leaves ? `<span class="pill bad">${r.leaves}</span>` : '0'}${(() => { const g = logSum(r); return g.away + g.net ? `<div class="note">${g.away ? `left ${g.away}× (${g.short} short) · ${mmss(g.awayS)} away` : ''}${g.away && g.net ? '<br>' : ''}${g.net ? `internet on ${g.net}×` : ''}</div>` : ''; })()}${r.reason === 'internet' ? '<div class="note" style="color:var(--red)">auto-submitted: internet on</div>' : r.reason === 'left' ? '<div class="note" style="color:var(--red)">auto-submitted: left the screen</div>' : r.reason === 'time' ? '<div class="note">time over</div>' : ''}</td>
       <td class="note">${r.submitted ? new Date(r.submitted).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</td>
       <td><button class="btn" data-log="${i}">Log</button> <button class="btn" data-rt="${i}">Allow retake</button></td></tr>`).join('')}</table>` : '<div class="empty">No submissions yet. Answers arrive when each student\'s device is back online after the test.</div>'}
     ${missing.length ? `<h3 style="margin-top:18px">Not submitted yet (${missing.length})</h3><p class="note">${missing.map(s => esc(s.name) + (s.roll ? ` (${esc(s.roll)})` : '')).join(' · ')}</p>` : ''}</div>`);
   $('#ts').onchange = e => { RES_T = e.target.value; render(); };
   $('#rf').onclick = render;
   $('#rm').onclick = () => mailDlg(t, tests);
-  $$('[data-log]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.log]; const d = document.createElement('div'); d.className = 'ov zoomov';
-    d.innerHTML = `<div class="dlg" style="max-width:640px"><h2>${esc(r.name)} — test log</h2><p class="note">${esc(r.device || '')}</p><ul class="vlog" style="max-height:60vh;overflow:auto">${(r.log || []).map(l => `<li class="${l.bad ? 'bad' : ''}">${new Date(l.t).toLocaleTimeString()} — ${esc(l.detail)}</li>`).join('')}</ul><div class="acts"><button class="btn b">Close</button></div></div>`;
-    d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); }; document.body.appendChild(d); });
+  $$('[data-log]').forEach(b => b.onclick = () => logDlg(t, rows[+b.dataset.log]));
   $$('[data-rt]').forEach(b => b.onclick = async () => { const r = rows[+b.dataset.rt]; if (!confirm(`Delete ${r.name}'s submission so they can take "${t.title}" again? Their answers are lost.`)) return; await FB.deleteResult(t.id, r.uid); render(); });
   $('#csv').onclick = () => {
-    const head = ['Rank', 'Name', 'Roll', 'Batch', 'Email', 'Score', ...subs.map(s => SUBN[s]), 'Correct', 'Wrong', 'Attempted', 'Minutes used', 'Warnings', 'How submitted', 'Submitted at'];
-    const lines = [head].concat(rows.map(r => [r.rank, r.name, r.roll || '', r.batch || '', r.email || '', r.total, ...subs.map(s => r.bySub[s] ?? 0), r.nc, r.nw, r.attempted, Math.round((r.used || 0) / 60), r.leaves || 0, r.reason || '', r.submitted ? new Date(r.submitted).toLocaleString() : '']));
+    const head = ['Rank', 'Name', 'Roll', 'Batch', 'Email', 'Score', ...subs.map(s => SUBN[s]), 'Correct', 'Wrong', 'Attempted', 'Minutes used', 'Chances used', 'Times left screen', 'Under 30 s', 'Time away (s)', 'Internet on (times)', 'Answers changed', 'Marked for review', 'How submitted', 'Submitted at'];
+    const lines = [head].concat(rows.map(r => [r.rank, r.name, r.roll || '', r.batch || '', r.email || '', r.total, ...subs.map(s => r.bySub[s] ?? 0), r.nc, r.nw, r.attempted, Math.round((r.used || 0) / 60), r.leaves || 0, ...(g => [g.away, g.short, Math.round(g.awayS), g.net, g.changed, g.marked])(logSum(r)), r.reason || '', r.submitted ? new Date(r.submitted).toLocaleString() : '']));
     const csv = lines.map(l => l.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = t.title.replace(/[^\w-]+/g, '_') + '_results.csv'; a.click();
   };
