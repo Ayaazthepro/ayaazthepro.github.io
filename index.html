@@ -610,6 +610,24 @@ body.gated #shell, body.gated #tabbar { display: none !important; }
 #gate .g-theta { border: 1px solid rgba(77, 163, 255, .35); background: rgba(77, 163, 255, .06); border-radius: 14px; padding: 12px; display: grid; gap: 0; }
 #gate .g-theta .g-f { margin-top: 10px; }
 .g-err { color: var(--bad); min-height: 1em; margin: 0; }
+.g-ok { color: var(--ok); min-height: 1em; margin: 0; }
+/* email + password sign-in */
+#gate .g-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 20px 0 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(99, 214, 205, .18); }
+#gate .g-seg button { height: 38px; border: 0; border-radius: 10px; background: transparent; color: #63d6cd; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease); }
+#gate .g-seg button.on { background: rgba(3, 191, 181, .16); color: #fff; box-shadow: inset 0 0 0 1px rgba(3, 191, 181, .55), 0 0 18px -6px rgba(3, 191, 181, .8); }
+#gate .g-mail { gap: 12px; animation: gIn .35s var(--ease) both; }
+#gate .g-pw { position: relative; display: block; }
+#gate .g-pw .inp { padding-right: 46px; }
+#gate .g-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #63d6cd; display: grid; place-items: center; cursor: pointer; opacity: .7; }
+#gate .g-eye.on { opacity: 1; color: #fff; background: rgba(3, 191, 181, .14); }
+#gate .g-go { width: 100%; height: 50px; margin-top: 4px; font-size: 15.5px; }
+#gate .g-link { justify-self: center; background: none; border: 0; color: #63d6cd; font-family: inherit; font-weight: 650; font-size: 13px; padding: 4px 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+#gate .g-note { margin: 0; text-align: center; line-height: 1.45; }
+#gate .g-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 14px; color: #63d6cd; font-size: 12px; font-weight: 650; }
+#gate .g-or::before, #gate .g-or::after { content: ''; flex: 1; height: 1px; background: rgba(99, 214, 205, .22); }
+#gate .g-google { height: 46px; }
+#gate .g-warn { color: var(--warn); margin: 10px 0 0; line-height: 1.45; }
+#gate #g-msg { margin-top: 12px; line-height: 1.45; }
 .g-ava { border-radius: 50%; flex: none; object-fit: cover; box-shadow: 0 0 0 2px rgba(3, 191, 181, .5); }
 .g-ini { width: 48px; height: 48px; display: grid; place-items: center; background: var(--teal2); color: #fff; font: 900 20px var(--race); }
 /* Mock test: "Coming up at Theta" dropdown */
@@ -4527,7 +4545,7 @@ ACT.resetprog = () => sheet(`<h3>Reset practice data?</h3><div class="small mute
 ACT.doreset = () => { ST.at = {}; ST.bm = {}; ST.mocks = {}; ST.cur = null; ST.cleared = {}; ST.last = null; save(true); closeSheet(); toast2('Practice data cleared'); go(); };
 
 /* ===== Account: Google sign-in for the whole app, student profile, Theta batch, coaching mocks from the cloud ===== */
-const FBV = 'e8848167';
+const FBV = 'fe936dcc';
 A.fb = () => A._fb || (A._fb = import('./fb/fb.js?v=' + FBV));
 const ME_K = 'fb.me', TESTS_K = 'fb.tests';
 A.me = () => { try { return JSON.parse(localStorage.getItem(ME_K) || 'null'); } catch (e) { return null; } };
@@ -4639,19 +4657,70 @@ function gateEl() { let g = $('#gate'); if (!g) { g = document.createElement('di
 function closeGate() { $('#gate')?.remove(); document.body.classList.remove('gated'); }
 const brand = `<img src="icons/logo-96.png" alt="" width="64" height="64" class="g-logo"><div class="kicker" style="margin-top:14px">Theta Academy</div><h1 class="race g-title">JEE TRACKER</h1><div class="small muted">by Ayaaz · ft. Theta Academy</div>`;
 
-function signInScreen(msg = '') {
-  const g = gateEl(); const off = !navigator.onLine;
+/* WhatsApp / Instagram / Facebook open links in their own browser, where Google blocks its sign-in */
+const inApp = () => /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|; wv\)/i.test(navigator.userAgent || '');
+const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const authMsg = (e, mode) => {
+  const c = (e && e.code) || '';
+  if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials')
+    return 'Wrong email or password. New here? Tap "Create account". Forgot it? Tap "Forgot password?".';
+  if (c === 'auth/email-already-in-use') return 'This email already has an account. Tap "Sign in" instead. If you used Google before, tap "Continue with Google" and then add a password in Settings → Account.';
+  if (c === 'auth/invalid-email') return 'That email address does not look right.';
+  if (c === 'auth/weak-password' || c === 'auth/password-does-not-meet-requirements') return 'Use a password of at least 6 characters.';
+  if (c === 'auth/too-many-requests') return 'Too many tries. Wait a few minutes, or reset your password.';
+  if (c === 'auth/network-request-failed') return 'No internet connection. Connect and try again.';
+  if (c === 'auth/operation-not-allowed') return 'Email sign-in is not switched on yet. Ask your teacher, or use Google for now.';
+  if (c === 'auth/popup-closed-by-user') return 'Google sign-in was closed before it finished. Try again.';
+  if (c === 'auth/provider-already-linked' || c === 'auth/credential-already-in-use') return 'This account already has a password.';
+  if (c === 'auth/requires-recent-login') return 'For safety, sign out and sign in again, then add the password.';
+  return (mode ? mode + ': ' : '') + ((e && e.message) || e);
+};
+
+function signInScreen(msg = '', mode = 'in', mail = '') {
+  const g = gateEl(); const off = !navigator.onLine; const up = mode === 'up'; const wv = inApp();
   g.innerHTML = `<div class="g-card gl">${brand}
-    <p class="g-lead">Sign in to use the app. Your coaching mocks, results and test reports are linked to your Google account.</p>
-    <button class="btn g-google" id="g-in" ${off ? 'disabled' : ''}>${GLOGO}<span>Sign in with Google</span></button>
-    <p class="small ${msg ? 'g-err' : 'muted'}" id="g-msg">${msg || (off ? 'You are offline. Connect to the internet once to sign in; after that the app works offline.' : 'Your practice data and planner stay on this device.')}</p></div>`;
+    <div class="g-seg" role="tablist"><button type="button" data-m="in" class="${up ? '' : 'on'}">Sign in</button><button type="button" data-m="up" class="${up ? 'on' : ''}">Create account</button></div>
+    <form class="g-form g-mail" id="g-form" autocomplete="on" novalidate>
+      <label class="g-f">Email<input class="inp" id="g-email" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(mail)}" required></label>
+      <label class="g-f">Password<span class="g-pw"><input class="inp" id="g-pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" placeholder="${up ? 'At least 6 characters' : 'Your password'}" required><button type="button" class="g-eye" id="g-eye" aria-label="Show password">${EYE}</button></span></label>
+      ${up ? `<label class="g-f">Confirm password<input class="inp" id="g-pass2" type="password" autocomplete="new-password" placeholder="Type it again" required></label>` : ''}
+      <button class="btn pri g-go" id="g-go" type="submit" ${off ? 'disabled' : ''}>${up ? 'Create account' : 'Sign in'}</button>
+      ${up ? '<p class="small muted g-note">No verification code or email. Remember this password: it opens your account on any phone or laptop.</p>' : '<button type="button" class="g-link" id="g-forgot">Forgot password?</button>'}
+    </form>
+    <div class="g-or"><span>or</span></div>
+    <button class="btn g-google" id="g-in" ${off ? 'disabled' : ''}>${GLOGO}<span>Continue with Google</span></button>
+    ${wv ? '<p class="small g-warn">Opened inside WhatsApp? Google sign-in does not work here. Use email and password, or open this link in Chrome / Safari (⋮ → Open in browser).</p>' : ''}
+    <p class="small ${msg ? (msg.startsWith('✓') ? 'g-ok' : 'g-err') : 'muted'}" id="g-msg">${esc(msg) || (off ? 'You are offline. Connect to the internet once to sign in; after that the app works offline.' : 'Your practice data and planner stay on this device.')}</p></div>`;
+  const say = (t, cls = 'g-err') => { const m = $('#g-msg'); m.className = 'small ' + cls; m.textContent = t; };
+  const busy = on => { ['#g-go', '#g-in'].forEach(q => { const b = $(q); if (b) b.disabled = on; }); };
+  g.querySelectorAll('.g-seg button').forEach(b => b.onclick = () => signInScreen('', b.dataset.m, $('#g-email').value.trim()));
+  $('#g-eye').onclick = () => { const p = $('#g-pass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; if ($('#g-pass2')) $('#g-pass2').type = p.type; $('#g-eye').classList.toggle('on', show); };
+  $('#g-form').onsubmit = async ev => {
+    ev.preventDefault();
+    const email = $('#g-email').value.trim(), pass = $('#g-pass').value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say('Enter your email address.');
+    if (pass.length < 6) return say(up ? 'Use a password of at least 6 characters.' : 'Enter your password.');
+    if (up && pass !== $('#g-pass2').value) return say('The two passwords do not match.');
+    if (!navigator.onLine) return say('You are offline. Connect to the internet to sign in.');
+    busy(true); say(up ? 'Creating your account…' : 'Signing in…', 'muted');
+    try { const fb = await A.fb(); const u = up ? await fb.emailSignUp(email, pass) : await fb.emailSignIn(email, pass); await afterSignIn(u); }
+    catch (e) { busy(false); say(authMsg(e, up ? 'Could not create the account' : 'Could not sign in')); }
+  };
+  if ($('#g-forgot')) $('#g-forgot').onclick = async () => {
+    const email = $('#g-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('Type your email above, then tap "Forgot password?" again.'); $('#g-email').focus(); return; }
+    if (!navigator.onLine) return say('You are offline. Connect to the internet first.');
+    say('Sending the reset link…', 'muted');
+    try { const fb = await A.fb(); await fb.resetPassword(email); say('✓ If an account uses ' + email + ', a password-reset link is on its way. Check Inbox and Spam, set a new password, then sign in here.', 'g-ok'); }
+    catch (e) { say(authMsg(e, 'Could not send the link')); }
+  };
   const b = $('#g-in');
   b.onclick = async () => {
-    b.disabled = true; $('#g-msg').className = 'small muted'; $('#g-msg').textContent = 'Opening Google sign-in…';
+    busy(true); say('Opening Google sign-in…', 'muted');
     try { const fb = await A.fb(); const u = await fb.signIn(); if (u) await afterSignIn(u); }
-    catch (e) { signInScreen(e.code === 'auth/popup-closed-by-user' ? 'Sign-in was closed before it finished. Try again.' : e.code === 'auth/network-request-failed' ? 'No internet connection. Connect and try again.' : 'Could not sign in: ' + (e.message || e)); }
+    catch (e) { busy(false); say(authMsg(e, 'Could not sign in')); }
   };
-  if (!off) window.addEventListener('online', () => { if ($('#g-in') && $('#g-in').disabled && !$('#g-msg').textContent.startsWith('Opening')) signInScreen(); }, { once: true });
+  if (!off) window.addEventListener('online', () => { if ($('#g-go') && $('#g-go').disabled && !/…$/.test($('#g-msg').textContent)) signInScreen('', mode, ($('#g-email') || {}).value || ''); }, { once: true });
 }
 async function afterSignIn(u) {
   const fb = await A.fb();
@@ -4660,7 +4729,7 @@ async function afterSignIn(u) {
   if (p) { setMe(meOf(u, p, fb)); closeGate(); go(); refresh(); }
   else profileScreen(u);
 }
-const meOf = (u, p, fb) => ({ uid: u.uid, email: u.email, photo: u.photo || p.photo || '', name: p.name || u.name, phone: p.phone || '', school: p.school || '', roll: p.roll || '', batch: p.blocked ? null : (p.batch || null), code: p.code || null, blocked: !!p.blocked, teacher: fb.isTeacher(u), ok: true });
+const meOf = (u, p, fb) => ({ uid: u.uid, email: u.email, photo: u.photo || p.photo || '', name: p.name || u.name, phone: p.phone || '', school: p.school || '', roll: p.roll || '', batch: p.blocked ? null : (p.batch || null), code: p.code || null, blocked: !!p.blocked, teacher: fb.isTeacher(u), how: u.how || [], ok: true });
 
 function profileScreen(u, edit = false) {
   const me = A.me() || {};
@@ -4777,9 +4846,32 @@ A.acctCard = () => {
     <div style="min-width:0;flex:1"><b style="font-size:16px">${esc(me.name)}</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(me.email)}</div>
     <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${me.batch ? `<span class="tag" style="color:#4DA3FF;border-color:rgba(77,163,255,.45)">Theta · Batch ${esc(me.batch)}</span>${me.roll ? `<span class="tag">Roll ${esc(me.roll)}</span>` : ''}` : me.blocked ? '<span class="tag bad">Removed from batch — ask your teacher</span>' : '<span class="tag">No Theta batch</span>'}${me.teacher ? '<span class="tag" style="color:var(--teal)">Teacher</span>' : ''}</div></div></div>
     <div class="small muted" style="margin-top:10px">${esc(me.phone || '')}${me.school ? ' · ' + esc(me.school) : ''}</div>
-    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" data-a="editprofile">Edit profile${me.batch ? '' : ' · add batch code'}</button>${me.teacher ? '<a class="btn" href="./cbt/teacher.html">Teacher Desk</a>' : ''}<button class="btn" data-a="signout">Sign out</button></div></div>`;
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" data-a="editprofile">Edit profile${me.batch ? '' : ' · add batch code'}</button><button class="btn" data-a="pwsheet">${(me.how || []).includes('password') ? 'Change password' : 'Add a password'}</button>${me.teacher ? '<a class="btn" href="./cbt/teacher.html">Teacher Desk</a>' : ''}<button class="btn" data-a="signout">Sign out</button></div></div>`;
 };
 ACT.editprofile = () => A.editProfile();
+/* password: a Google account can add one; an email account changes it through the reset link (the only email we send) */
+ACT.pwsheet = async () => {
+  let u = null; try { const fb = await A.fb(); u = fb.currentUser(); } catch (e) { }
+  const me = A.me() || {}; const has = ((u && u.how) || me.how || []).includes('password');
+  if (has) return sheet(`<h3>Change password</h3><div class="small muted" style="margin-bottom:16px">We will email a reset link to <b>${esc(me.email)}</b>. Open it, choose a new password, then use it to sign in.</div><div class="small" id="pw-msg" style="min-height:1em;margin-bottom:10px"></div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn pri" data-a="pwreset">Send reset link</button></div>`);
+  sheet(`<h3>Add a password</h3><div class="small muted" style="margin-bottom:14px">Then you can also sign in with <b>${esc(me.email)}</b> and this password — useful when Google sign-in will not open. Your marks and profile stay the same.</div>
+    <label class="g-f" style="display:grid;gap:6px;margin-bottom:10px">New password<input class="inp" id="pw-1" type="password" autocomplete="new-password" placeholder="At least 6 characters"></label>
+    <label class="g-f" style="display:grid;gap:6px;margin-bottom:10px">Confirm password<input class="inp" id="pw-2" type="password" autocomplete="new-password" placeholder="Type it again"></label>
+    <div class="small" id="pw-msg" style="min-height:1em;margin-bottom:10px"></div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn pri" data-a="pwadd">Save password</button></div>`);
+};
+ACT.pwadd = async () => {
+  const m = $('#pw-msg'), p1 = $('#pw-1').value, p2 = $('#pw-2').value; m.className = 'small g-err';
+  if (p1.length < 6) { m.textContent = 'Use at least 6 characters.'; return; }
+  if (p1 !== p2) { m.textContent = 'The two passwords do not match.'; return; }
+  m.className = 'small muted'; m.textContent = 'Saving…';
+  try { const fb = await A.fb(); const u = await fb.addPassword(p1); const me = A.me(); if (me) { me.how = u.how; setMe(me); } closeSheet(); toast2('Password added ✓ You can now sign in with email and password'); try { go(); } catch (e) { } }
+  catch (e) { m.className = 'small g-err'; m.textContent = authMsg(e); }
+};
+ACT.pwreset = async () => {
+  const m = $('#pw-msg'), me = A.me() || {}; m.className = 'small muted'; m.textContent = 'Sending…';
+  try { const fb = await A.fb(); await fb.resetPassword(me.email); m.className = 'small g-ok'; m.textContent = '✓ Reset link sent to ' + me.email + '. Check Inbox and Spam.'; }
+  catch (e) { m.className = 'small g-err'; m.textContent = authMsg(e); }
+};
 ACT.signout = () => sheet(`<h3>Sign out?</h3><div class="small muted" style="margin-bottom:16px">Your practice data and planner stay on this device. You need to sign in again to use the app.</div><div class="grid g2"><button class="btn" data-a="closesheet">Cancel</button><button class="btn pri" data-a="dosignout">Sign out</button></div>`);
 ACT.dosignout = async () => { closeSheet(); try { const fb = await A.fb(); await fb.signOut(); } catch (e) { } setMe(null); try { localStorage.removeItem(TESTS_K); localStorage.removeItem(TT_K); } catch (e) { } signInScreen(); };
 

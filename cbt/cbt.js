@@ -24,7 +24,7 @@ const log = (type, detail, bad = false, extra) => { if (ATT.log.length < 3000) A
 let LOCALIMG = null, CLOUD = null;
 const meCache = () => { try { return JSON.parse(localStorage.getItem('fb.me') || 'null'); } catch (e) { return null; } };
 async function cloudPack(id) {
-  const FB = await import('../fb/fb.js?v=e8848167');
+  const FB = await import('../fb/fb.js?v=fe936dcc');
   const store = await import('./store.js?v=ca5d0e49');
   const u = await FB.ready();
   if (!u) throw new Error('Sign in to the app first, then open this test from Mock test.');

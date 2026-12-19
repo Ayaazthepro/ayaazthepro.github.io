@@ -2,7 +2,7 @@
    schedule for batches → publish (the paper is locked with the start code and uploaded) → results → release key.
    Students tab: batch join codes and every student's profile. */
 import * as P from './paperproc.js?v=ca5d0e49';
-import * as FB from '../fb/fb.js?v=e8848167';
+import * as FB from '../fb/fb.js?v=fe936dcc';
 import { lock } from './paperlock.js?v=ca5d0e49';
 import { buildReport, mime, series } from './report.js?v=ca5d0e49';
 const $ = (s, r = document) => r.querySelector(s);

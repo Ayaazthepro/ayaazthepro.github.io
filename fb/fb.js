@@ -11,7 +11,8 @@
      tests/{tid}/results/{uid}  one submission per student
      tests/{tid}/public/ranks   rank list written when the key is released */
 import { initializeApp } from './firebase-app.js';
-import { getAuth, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut as fbSignOut } from './firebase-auth.js';
+import { getAuth, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut as fbSignOut,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, linkWithCredential } from './firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, writeBatch, Timestamp, Bytes, deleteField, deleteDoc } from './firebase-firestore-lite.js';
 
 const CFG = {
@@ -26,8 +27,10 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const CHUNK = 900000;
 
-export const isTeacher = u => !!(u && u.email && TEACHERS.includes(u.email.toLowerCase()));
-const slim = u => u ? { uid: u.uid, name: u.displayName || '', email: (u.email || '').toLowerCase(), photo: u.photoURL || '' } : null;
+/* teacher access needs a Google-verified address (the rules check email_verified too) */
+export const isTeacher = u => !!(u && u.email && u.verified !== false && TEACHERS.includes(u.email.toLowerCase()));
+const slim = u => u ? { uid: u.uid, name: u.displayName || '', email: (u.email || '').toLowerCase(), photo: u.photoURL || '', verified: !!u.emailVerified,
+  how: (u.providerData || []).map(p => p.providerId) } : null;
 
 /* ---------- auth ---------- */
 let first = null;
@@ -44,6 +47,16 @@ export async function signIn() {
     if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) { await signInWithRedirect(auth, p); return null; }
     throw e;
   }
+}
+/* email + password: no verification mail; the only mail Firebase sends is the password-reset link */
+const cleanMail = e => String(e || '').trim().toLowerCase();
+export async function emailSignIn(email, pass) { return slim((await signInWithEmailAndPassword(auth, cleanMail(email), pass)).user); }
+export async function emailSignUp(email, pass) { return slim((await createUserWithEmailAndPassword(auth, cleanMail(email), pass)).user); }
+export const resetPassword = email => sendPasswordResetEmail(auth, cleanMail(email));
+/* a Google account adds a password, so the same account (marks, profile) also opens with email + password */
+export async function addPassword(pass) {
+  const u = auth.currentUser; if (!u || !u.email) throw Object.assign(new Error('Not signed in'), { code: 'unauthenticated' });
+  await linkWithCredential(u, EmailAuthProvider.credential(u.email, pass)); return slim(auth.currentUser);
 }
 export async function redirectResult() { try { const r = await getRedirectResult(auth); return r ? slim(r.user) : null; } catch (e) { return null; } }
 export const signOut = () => fbSignOut(auth);
