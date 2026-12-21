@@ -3576,7 +3576,7 @@ VIEWS.home = {
       ${A.psSets && A.psSets().length ? `<div class="sec" ${st()}>PYQ sets</div>${A.psRecentHTML(st)}` : ''}
       ${L ? `<div class="sec" ${st()}>Continue</div><div class="gl sub-${L.s}" ${st()}><div class="row" style="flex-wrap:nowrap"><div style="width:46px;height:46px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--sub) 18%,transparent);color:var(--sub)">${IC.book}</div><div style="min-width:0;flex:1"><div class="kicker" style="color:var(--sub)">${SUBJ[L.s].name}</div><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(BANK[L.s].chapters[L.c].n)}</b><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Last: ${esc(L.src)}</div></div><a class="subbtn" style="padding:0 16px;flex:0 0 auto" href="#/chapter/${L.s}/${L.c}">${IC.play}Resume</a></div></div>` : ''}
       <div class="sec" ${st()}>Next on track</div>
-      <div class="lst" ${st()}>${evs.length ? evs.map(e => `<a class="evt" href="#/calendar?d=${e.date}" style="text-decoration:none;color:inherit"><span class="cl" style="background:${evColor(e.type)}"></span><div class="bd"><b>${new Date(e.date + 'T12:00').getDate()}</b><small>${MON[new Date(e.date + 'T12:00').getMonth()].toUpperCase()}</small></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div><span class="tag t">${ddiff(today(), e.date) === 0 ? 'TODAY' : 'in ' + ddiff(today(), e.date) + 'd'}</span></a>`).join('') : `<div class="empty">No upcoming tests in your schedule.</div>`}</div>
+      <div class="lst" ${st()}>${evs.length ? evs.map(e => `<a class="evt" href="#/calendar?d=${e.date}" style="text-decoration:none;color:inherit"><span class="cl" style="background:${evColor(e.type)}"></span><div class="bd"><b>${new Date(e.date + 'T12:00').getDate()}</b><small>${MON[new Date(e.date + 'T12:00').getMonth()].toUpperCase()}</small></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div>${calSyl(e, true)}</div><span class="tag t">${ddiff(today(), e.date) === 0 ? 'TODAY' : 'in ' + ddiff(today(), e.date) + 'd'}</span></a>`).join('') : `<div class="empty">No upcoming tests in your schedule.</div>`}</div>
       <div class="sec" ${st()}>Subjects</div>
       <div class="grid md3" ${st()}>${SUBS.map(s => { const x = solvedStats(s); return `<div class="gl subcard sub-${s}"><div class="row"><span class="dot" style="color:var(--sub);width:10px;height:10px;box-shadow:0 0 10px var(--sub)"></span><b>${SUBJ[s].name}</b><span class="sp"></span><span class="small muted">${x.graded ? x.acc + '% accuracy' : 'no accuracy yet'}</span></div><div class="row" style="flex-wrap:nowrap;gap:12px;margin:4px 0 2px">${gauge(Math.min(100, pct(x.att, x.tot)), 96, SUBJ[s].col, Math.min(100, pct(x.att, x.tot)) + '%', 'done')}<div><div style="font:900 italic 26px var(--race)">${x.att}</div><div class="small muted">of ${x.tot.toLocaleString()} solved</div>${x.book ? `<div class="tiny dim">incl. ${x.book.toLocaleString()} from your book</div>` : ''}</div></div><a class="subbtn" href="#/practice/${s}">${IC.play}Practise ${SUBJ[s].name}</a></div>`; }).join('')}</div>
       ${lastMock ? `<div class="sec" ${st()}>Last mock</div><div class="gl" ${st()}><div class="row"><div style="font:900 italic 30px var(--race)">${lastMock.res.score}<span class="small muted" style="font:600 14px var(--f)"> / ${lastMock.res.max}</span></div><span class="sp"></span><span class="tag t">${lastMock.res.acc}% accuracy</span></div><div class="small muted">${esc(lastMock.title)} · ${new Date(lastMock.end).toLocaleDateString()}</div><a class="btn sm" style="margin-top:12px" href="#/result/${lastMock.id}">${IC.chart}View analysis</a></div>` : ''}
@@ -3709,26 +3709,89 @@ function psPool(ps, s, ci) {
   const b = BANK[s]; if (!b) return []; const ys = ps.years.length ? new Set(ps.years) : null;
   return b.byCh[ci].filter(q => q.k === 'pyq' && hasKey(q) && !q.rm && (!ys || ys.has(q.y)) && (ps.type === 'any' || (ps.type === 'mcq' ? q.t === 'mcq' : q.t !== 'mcq')));
 }
-/* split N over the chapters in proportion to how many PYQs each chapter has in the chosen years (= how often JEE asks it) */
+/* split N over the chapters in proportion to how many JEE Main PYQs (2020–2026) each has = how often JEE asks it now */
 function psAlloc(ps) {
-  const L = []; ps.subs.forEach(s => (ps.ch[s] || []).forEach(ci => { const pool = psPool(ps, s, ci); if (pool.length) L.push({ s, ci, pool, n: 0 }); }));
+  const L = []; ps.subs.forEach(s => (ps.ch[s] || []).forEach(ci => { const pool = psPool(ps, s, ci); if (pool.length) L.push({ s, ci, pool, n: 0, cap: pool.length, w: pool.filter(q => psRecW(q.y)).length }); }));
   const tot = L.reduce((a, x) => a + x.pool.length, 0); const N = Math.min(ps.n, tot); if (!N) return { L, N: 0, tot };
-  let left = N;
-  if (N >= L.length) L.forEach(x => { x.n = 1; left--; });                                // every chosen chapter gets at least one
-  while (left > 0) {
-    const open = L.filter(x => x.n < x.pool.length); if (!open.length) break;
-    const W = open.reduce((a, x) => a + x.pool.length, 0);
-    const want = open.map(x => ({ x, f: left * x.pool.length / W }));
-    let given = 0; want.forEach(w => { const k = Math.min(Math.floor(w.f), w.x.pool.length - w.x.n); w.x.n += k; given += k; w.r = w.f - Math.floor(w.f); });
-    left -= given;
-    if (left > 0) { want.sort((a, b) => b.r - a.r || b.x.pool.length - a.x.pool.length); for (const w of want) { if (!left) break; if (w.x.n < w.x.pool.length) { w.x.n++; left--; } } }
+  psShare(L, N); return { L, N, tot };
+}
+/* ---------- pattern-wise split + mixed order ----------
+   Inside each chapter the questions are shared out over its patterns by pattern priority:
+   priority = how many JEE Main PYQs (2020–2026) that pattern has; a pattern with none in 2020–26 is used
+   only when the others run out. Physics & Maths group by the master-file topic of each PYQ
+   (covers 2024–26 too); Chemistry by the chapter's pattern list (P1, P2 …), with 2024–26 PYQs placed
+   through the master-file patterns (PSPTX, tools/ptx.py) — the rest form one 'not yet sorted' group.
+   The finished set is then laid out so the same pattern never comes twice in a row. */
+const PSPTX = {"c:E2024-01-27-S1_5":0,"c:E2024-01-27-S1_9":2,"c:E2024-01-27-S1_14":4,"c:E2024-01-27-S1_15":0,"c:E2024-01-27-S1_20":0,"c:E2024-01-27-S1_27":0,"c:E2024-01-27-S1_29":3,"c:E2024-01-27-S2_9":4,"c:E2024-01-27-S2_14":4,"c:E2024-01-27-S2_15":0,"c:E2024-01-27-S2_22":2,"c:E2024-01-29-S1_1":2,"c:E2024-01-29-S1_19":3,"c:E2024-01-29-S1_27":4,"c:E2024-01-29-S2_3":4,"c:E2024-01-29-S2_4":4,"c:E2024-01-29-S2_7":3,"c:E2024-01-29-S2_11":2,"c:E2024-01-29-S2_14":2,"c:E2024-01-29-S2_21":2,"c:E2024-01-30-S1_14":0,"c:E2024-01-30-S1_18":1,"c:E2024-01-30-S1_24":1,"c:E2024-01-31-S1_7":1,"c:E2024-01-31-S1_14":6,"c:E2024-01-31-S1_25":2,"c:E2024-01-31-S1_30":1,"c:E2024-01-31-S2_5":3,"c:E2024-01-31-S2_11":3,"c:E2024-02-01-S1_24":0,"c:E2024-02-01-S2_4":0,"c:E2024-02-01-S2_5":2,"c:E2024-02-01-S2_6":3,"c:E2024-02-01-S2_8":0,"c:E2024-02-01-S2_9":5,"c:E2024-02-01-S2_13":0,"c:E2024-04-04-S1_1":2,"c:E2024-04-04-S1_2":6,"c:E2024-04-04-S1_12":2,"c:E2024-04-04-S2_4":2,"c:E2024-04-04-S2_8":4,"c:E2024-04-04-S2_18":2,"c:E2024-04-04-S2_30":1,"c:E2024-04-05-S1_7":0,"c:E2024-04-05-S1_8":1,"c:E2024-04-05-S1_9":1,"c:E2024-04-05-S1_12":2,"c:E2024-04-05-S1_21":2,"c:E2024-04-05-S2_5":0,"c:E2024-04-05-S2_9":2,"c:E2024-04-05-S2_27":3,"c:E2024-04-05-S2_30":2,"c:E2024-04-06-S1_9":0,"c:E2024-04-06-S1_17":1,"c:E2024-04-06-S1_20":2,"c:E2024-04-06-S2_10":1,"c:E2024-04-06-S2_27":2,"c:E2024-04-08-S1_14":2,"c:E2024-04-08-S1_27":0,"c:E2024-04-08-S2_13":0,"c:E2024-04-08-S2_14":6,"c:E2024-04-08-S2_23":2,"c:E2024-04-09-S1_10":1,"c:E2024-04-09-S1_12":6,"c:E2024-04-09-S1_14":2,"c:E2024-04-09-S2_6":1,"c:E2024-04-09-S2_19":4,"c:E2024-04-09-S2_23":4,"c:E2025-01-22-S1_4":2,"c:E2025-01-22-S2_16":0,"c:E2025-01-22-S2_22":5,"c:E2025-01-23-S1_2":0,"c:E2025-01-23-S1_18":4,"c:E2025-01-23-S1_20":2,"c:E2025-01-23-S2_3":3,"c:E2025-01-23-S2_6":0,"c:E2025-01-24-S1_12":1,"c:E2025-01-24-S1_13":2,"c:E2025-01-24-S1_15":1,"c:E2025-01-24-S1_17":3,"c:E2025-01-24-S2_2":2,"c:E2025-01-24-S2_13":3,"c:E2025-01-24-S2_17":0,"c:E2025-01-28-S1_1":2,"c:E2025-01-28-S1_7":1,"c:E2025-01-28-S1_11":4,"c:E2025-01-28-S1_14":3,"c:E2025-01-28-S2_4":2,"c:E2025-01-28-S2_15":2,"c:E2025-01-28-S2_21":0,"c:E2025-01-29-S1_14":2,"c:E2025-01-29-S1_20":2,"c:E2025-01-29-S2_7":3,"c:E2025-01-29-S2_8":0,"c:E2025-04-02-S1_9":3,"c:E2025-04-02-S1_11":3,"c:E2025-04-02-S1_12":4,"c:E2025-04-02-S1_19":4,"c:E2025-04-02-S2_3":1,"c:E2025-04-02-S2_15":2,"c:E2025-04-02-S2_17":2,"c:E2025-04-03-S1_8":0,"c:E2025-04-03-S1_15":2,"c:E2025-04-03-S1_20":4,"c:E2025-04-03-S2_9":1,"c:E2025-04-03-S2_23":0,"c:E2025-04-04-S1_13":0,"c:E2025-04-04-S1_14":4,"c:E2025-04-04-S1_15":1,"c:E2025-04-04-S2_5":4,"c:E2025-04-04-S2_17":2,"c:E2025-04-04-S2_18":2,"c:E2025-04-07-S1_4":2,"c:E2025-04-07-S1_19":4,"c:E2025-04-07-S2_1":1,"c:E2025-04-07-S2_4":0,"c:E2025-04-07-S2_5":1,"c:E2025-04-07-S2_8":4,"c:E2025-04-07-S2_9":2,"c:E2025-04-07-S2_10":2,"c:E2025-04-08-S2_14":2,"c:E2025-04-08-S2_15":0,"c:E2025-04-08-S2_16":3,"c:E2025-04-08-S2_17":1,"c:E2026-01-21-S1_2":2,"c:E2026-01-21-S1_3":1,"c:E2026-01-21-S1_8":1,"c:E2026-01-21-S1_12":0,"c:E2026-01-21-S2_9":2,"c:E2026-01-21-S2_17":0,"c:E2026-01-21-S2_18":1,"c:E2026-01-22-S2_5":3,"c:E2026-01-23-S1_12":4,"c:E2026-01-23-S1_17":5,"c:E2026-01-23-S1_19":4,"c:E2026-01-24-S2_1":0,"c:E2026-01-24-S2_7":4,"c:E2026-01-24-S2_10":1,"c:E2026-01-28-S1_3":2,"c:E2026-01-28-S1_6":4,"c:E2026-01-28-S1_19":3,"c:E2026-01-28-S1_20":3,"c:E2026-01-28-S2_8":6,"c:E2026-04-02-S1_3":3,"c:E2026-04-02-S1_14":1,"c:E2026-04-02-S1_21":1,"c:E2026-04-02-S2_20":0,"c:E2026-04-04-S1_11":5,"c:E2026-04-04-S1_14":2,"c:E2026-04-05-S1_9":2,"c:E2026-04-05-S2_10":3,"c:E2026-04-05-S2_16":1,"c:E2026-04-05-S2_21":3,"c:E2026-04-06-S2_8":3,"c:E2026-04-06-S2_10":0,"c:E2026-04-06-S2_14":3,"c:E2026-04-06-S2_15":4,"c:E2026-04-06-S2_20":2};
+let PSTOP = null;
+async function psTopLoad(ps) {
+  if (!PSTOP) { try { const j = await (await fetch('bank/qtop.json')).json(); PSTOP = {}; for (const [cid, secs] of Object.entries(j)) for (const [sid, ids] of Object.entries(secs)) ids.forEach(q => { PSTOP[q] = [cid, sid]; }); } catch (e) { PSTOP = {}; } }
+  const cids = new Set(); (ps.subs || []).forEach(s => (ps.ch[s] || []).forEach(ci => psPool(ps, s, ci).forEach(q => { if (s !== 'c' && PSTOP[q.id]) cids.add(PSTOP[q.id][0]); })));
+  await Promise.all([...cids].map(c => loadSD(c).catch(() => null)));
+}
+const PS_Y0 = 2020, PS_Y1 = 2026;                                             // pattern & chapter priority = JEE Main PYQs of 2020–2026
+const psRecW = y => y >= PS_Y0 && y <= PS_Y1 ? 1 : 0;
+function psPatKey(q) {
+  if (q.s === 'c') return q.pt >= 0 ? 'p' + q.pt : PSPTX[q.id] != null ? 'p' + PSPTX[q.id] : 'x';
+  const t = PSTOP && PSTOP[q.id]; return t ? 't' + t[0] + '/' + t[1] : q.pt >= 0 ? 'p' + q.pt : 'x';
+}
+function psPatName(s, ci, key) {
+  if (key[0] === 'p') { const i = +key.slice(1); const p = (BANK[s].chapters[ci].pats || [])[i]; return p ? `P${i + 1} · ${p}` : 'Pattern'; }
+  if (key[0] === 't') { const [cid, sid] = key.slice(1).split('/'); const d = SD[cid]; const sc = d && d.sec[sid]; return sc ? `${sc.num ? sc.num + ' · ' : ''}${sc.plain}` : 'Topic'; }
+  return s === 'c' ? '2024–26 shifts · not yet sorted by pattern' : 'Other questions';
+}
+/* largest-remainder share of n over groups {w, cap}; every group ≥ 1 when n allows, else the top-priority groups get one each */
+function psShare(G, n) {
+  G.forEach(g => { g.n = 0; }); n = Math.min(n, G.reduce((a, g) => a + g.cap, 0)); if (!n) return G;
+  if (!G.some(g => g.w > 0)) { G.forEach(g => { g.w = g.cap; }); psShare(G, n); G.forEach(g => { g.w = 0; }); return G; }   // only pre-2020 years chosen: go by their counts
+  const act = G.filter(g => g.w > 0), rest = G.filter(g => !(g.w > 0));
+  if (act.length && act.length < G.length) {                                  // patterns with no 2020–26 PYQs only fill what the others cannot
+    const capA = act.reduce((a, g) => a + g.cap, 0); psShare(act, Math.min(n, capA));
+    if (n > capA) { rest.forEach(g => { g.w = g.cap; }); psShare(rest, n - capA); rest.forEach(g => { g.w = 0; }); }
+    return G;
   }
-  return { L, N, tot };
+  if (n < G.length) { G.slice().sort((a, b) => b.w - a.w || b.cap - a.cap).slice(0, n).forEach(g => { g.n = 1; }); return G; }
+  G.forEach(g => { g.n = 1; }); let left = n - G.length;
+  while (left > 0) {
+    const open = G.filter(g => g.n < g.cap); if (!open.length) break; const W = open.reduce((a, g) => a + g.w, 0) || 1;
+    const want = open.map(g => ({ g, f: left * (W ? g.w : 1) / W })); let given = 0;
+    want.forEach(x => { const k = Math.min(Math.floor(x.f), x.g.cap - x.g.n); x.g.n += k; given += k; x.r = x.f - Math.floor(x.f); });
+    left -= given;
+    if (left > 0) { want.sort((a, b) => b.r - a.r || b.g.w - a.g.w || b.g.cap - a.g.cap); let moved = 0; for (const x of want) { if (!left) break; if (x.g.n < x.g.cap) { x.g.n++; left--; moved++; } } if (!moved) break; }
+  }
+  return G;
+}
+function psPats(ps, x) {                                                     // pattern groups of one chapter, with their share of x.n
+  const M = {}; x.pool.forEach(q => { const k = psPatKey(q); (M[k] = M[k] || { key: k, qs: [], w: 0 }).qs.push(q); M[k].w += psRecW(q.y); });
+  const G = Object.values(M).map(g => Object.assign(g, { cap: g.qs.length, name: psPatName(x.s, x.ci, g.key) }));
+  if (G.length > 1) { const un = G.find(g => g.key === 'x'); if (un) un.w *= 0.5; }   // untagged leftovers never crowd out real patterns
+  G.forEach(g => { g.nr = g.qs.filter(q => psRecW(q.y)).length; });
+  return psShare(G, x.n).sort((a, b) => b.w - a.w);
+}
+/* mixed order: each step takes a question from a pattern other than the last one, preferring another chapter too,
+   and leaning to the groups with most left (with a little randomness) — so nothing clumps at the end. A pattern that
+   holds more than half of what is left is taken whenever allowed, which keeps "never twice in a row" possible to the end. */
+function psMix(items, chK, ptK) {
+  const G = {}; shuffle(items).forEach(q => { const k = ptK(q); (G[k] = G[k] || { k, ch: chK(q), qs: [] }).qs.push(q); });
+  const CH = {}; items.forEach(q => { CH[chK(q)] = (CH[chK(q)] || 0) + 1; });
+  const out = []; let last = null, lastCh = null, R = items.length;
+  while (R) {
+    const open = Object.values(G).filter(g => g.qs.length);
+    let cand = open.filter(g => g.k !== last); if (!cand.length) cand = open;                     // only one pattern left: unavoidable
+    const big = cand.find(g => g.qs.length * 2 > R); let pick = big;
+    if (!pick) {
+      const chBig = Object.keys(CH).find(c => CH[c] * 2 > R && c !== lastCh);
+      let pool = chBig ? cand.filter(g => g.ch === chBig) : cand.filter(g => g.ch !== lastCh); if (!pool.length) pool = cand;
+      pick = pool.reduce((m, g) => { const sc = (g.qs.length + CH[g.ch] * 0.35) * (0.7 + 0.6 * Math.random()); return !m || sc > m.sc ? { g, sc } : m; }, null).g;
+    }
+    out.push(pick.qs.pop()); CH[pick.ch]--; last = pick.k; lastCh = pick.ch; R--;
+  }
+  return out;
 }
 function psBuild(ps) {
   const { L } = psAlloc(ps); const out = [];
-  L.forEach(x => { let p = shuffle(x.pool); if (ps.unatt) p.sort((a, b) => (status(a.id) ? 1 : 0) - (status(b.id) ? 1 : 0)); out.push(...p.slice(0, x.n)); });
-  return shuffle(out).map(q => q.id);
+  L.forEach(x => psPats(ps, x).forEach(g => { if (!g.n) return; let p = shuffle(g.qs); if (ps.unatt) p.sort((a, b) => (status(a.id) ? 1 : 0) - (status(b.id) ? 1 : 0)); out.push(...p.slice(0, g.n)); }));
+  return psMix(out, q => q.s + q.c, q => q.s + q.c + ':' + psPatKey(q)).map(q => q.id);
 }
 VIEWS.pyqset = {
   nav: 'practice',
@@ -3738,7 +3801,7 @@ VIEWS.pyqset = {
       const syl = TH[qs.t]; ps.subs = Object.keys(syl); ps.ch = { p: [], c: [], m: [] }; Object.entries(syl).forEach(([s, arr]) => { ps.ch[s] = arr.map(x => x - 1).filter(i => BANK[s] && BANK[s].chapters[i]); });
       ps.n = /ADV/.test(qs.t) ? 30 : 40; A._psFrom = qs.t; A._psOpen = {}; ps.title = `${qs.t} syllabus`; save();
     } else if (!qs || !qs.t) { A._psFrom = null; if (ps.title && !/^PYQ set/.test(ps.title)) ps.title = null; }
-    const yrs = psYears(); const { L, N, tot } = psAlloc(ps); const nch = L.length;
+    await psTopLoad(ps); const yrs = psYears(); const { L, N, tot } = psAlloc(ps); const nch = L.length;
     let k = 0; const st = (css = '') => `style="--i:${k++};${css}"`;
     const subOn = s => ps.subs.includes(s);
     const chips = s => BANK[s].chapters.map((c, ci) => { const n = psPool(ps, s, ci).length; return n ? `<button class="chip ${ps.ch[s].includes(ci) ? 'on' : ''}" data-a="psch" data-s="${s}" data-c="${ci}">${ps.ch[s].includes(ci) ? '✓ ' : ''}${esc(c.n)} <span class="c">${n}</span></button>` : ''; }).join('');
@@ -3765,9 +3828,11 @@ VIEWS.pyqset = {
       <div class="gl flat" ${st()}><div class="chips">${[['off', 'No timer'], ['pace', `JEE pace · ${psPaceMin(N || ps.n)} min`], ['min', 'Set minutes']].map(([v, l]) => `<button class="chip ${(ps.tmode || 'off') === v ? 'on' : ''}" data-a="pstm" data-v="${v}">${l}</button>`).join('')}
         ${ps.tmode === 'min' ? `<label class="small muted" style="display:flex;align-items:center;gap:8px;margin-left:4px"><input class="inp num" style="width:84px" type="number" min="1" max="600" value="${ps.tmin || 30}" data-ch="pstmin"> min</label>` : ''}</div>
         <div class="small muted" style="margin-top:8px">${(ps.tmode || 'off') === 'off' ? 'Practise at your own speed.' : `A countdown of ${psTimerMin(ps, N || ps.n)} min runs while you solve the set. It pauses whenever you leave the set (back, home, a call) and carries on when you return.`}${(ps.tmode || 'off') === 'pace' ? ' JEE pace = 180 min ÷ 75 questions = 2.4 min each.' : ''}</div></div>
-      ${N ? `<div class="sec" ${st()}>Weightage split</div>
-      <div class="gl flat" ${st()}>${top.slice(0, 8).map(x => `<div class="row" style="flex-wrap:nowrap;gap:10px;margin:4px 0"><span class="dot" style="color:${SUBJ[x.s].col}"></span><span class="small" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(BANK[x.s].chapters[x.ci].n)}</span><span style="width:34%">${bar(x.n / mx * 100, SUBJ[x.s].col)}</span><b class="num" style="width:26px;text-align:right">${x.n}</b></div>`).join('')}${top.length > 8 ? `<div class="tiny dim" style="margin-top:4px">+ ${top.length - 8} more chapters, ${top.slice(8).reduce((a, x) => a + x.n, 0)} PYQs</div>` : ''}
-        <div class="tiny dim" style="margin-top:8px">Chapters JEE asks more often get more questions. The order is shuffled every time you start.</div></div>` : ''}
+      ${N ? `<div class="sec" ${st()}>How your ${N} PYQs are split <span class="tiny dim" style="letter-spacing:0;text-transform:none;font-weight:500">chapter → pattern · priority from 2020–26 PYQs</span></div>
+      <div class="gl flat" ${st()}>${top.map(x => { const GA = psPats(ps, x), G = GA.filter(g => g.n);
+        return `<details class="psx"><summary style="list-style:none;cursor:pointer"><div class="row" style="flex-wrap:nowrap;gap:10px;margin:5px 0"><span class="dot" style="color:${SUBJ[x.s].col}"></span><span class="small" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(BANK[x.s].chapters[x.ci].n)}</b> <span class="muted">· ${G.length < GA.length ? `${G.length} of ${GA.length}` : G.length} pattern${GA.length === 1 ? '' : 's'}</span></span><span style="width:30%">${bar(x.n / mx * 100, SUBJ[x.s].col)}</span><b class="num" style="width:26px;text-align:right">${x.n}</b></div></summary>
+          <div style="margin:2px 0 8px 18px;padding-left:10px;border-left:2px solid var(--edge)">${G.map(g => `<div class="row" style="flex-wrap:nowrap;gap:10px;margin:5px 0;align-items:flex-start"><span class="tiny" style="flex:1;min-width:0;line-height:1.35">${esc(g.name)}</span><span class="tiny dim" style="white-space:nowrap">${g.nr} PYQs</span><b class="num small" style="width:22px;text-align:right">${g.n}</b></div>`).join('')}${G.length < GA.length ? `<div class="tiny dim" style="margin:4px 0">${GA.length - G.length} lower-priority pattern${GA.length - G.length === 1 ? '' : 's'} left out at this size — pick more questions to include ${GA.length - G.length === 1 ? 'it' : 'them'}.</div>` : ''}</div></details>`; }).join('')}
+        <div class="tiny dim" style="margin-top:8px">Tap a chapter to see its patterns and how many JEE Main PYQs each had in 2020–26. Chapters and patterns asked more often in 2020–26 get more questions; a pattern not asked since 2020 is used only if the others run out. Questions are mixed so the same pattern never comes twice in a row.</div></div>` : ''}
       <div class="gl" ${st('margin-top:14px;border-color:rgba(3,191,181,.4)')}><div class="row"><div><b>${N ? `${N} PYQs from ${nch} chapter${nch === 1 ? '' : 's'}` : 'Nothing selected yet'}</b><div class="small muted">${ps.years.length ? ps.years.slice().sort((a, b) => b - a).join(', ') : 'All years'} · check each answer as you go · ${(ps.tmode || 'off') === 'off' ? 'no timer' : `${psTimerMin(ps, N || ps.n)}-min timer`}</div></div><span class="sp"></span><button class="btn pri" data-a="psgo" ${N ? '' : 'disabled'}>${IC.play}Start practice</button></div></div>
     </div>`;
   }
@@ -4593,9 +4658,16 @@ function eventsOn(d) {
   if (d === ST.set.exam2) ev.push({ name: 'JEE Main 2027 · Session 2', type: 'JEE', note: 'Check the NTA brochure for the exact window' });
   return ev;
 }
+/* a test's syllabus: Theta topic / Advanced tests from TH (chapter names), full tests say so */
+function calSyl(e, compact) {
+  const s = TH[e.name];
+  if (!s) return /full|mock|FM-|JEE/i.test(e.type + ' ' + e.name) && e.type !== 'JEE' ? `<div class="${compact ? 'tiny' : 'small'} muted" style="margin-top:${compact ? 2 : 4}px">Full syllabus · Physics, Chemistry, Maths (Class 11 + 12)</div>` : '';
+  return Object.entries(s).map(([k, arr]) => `<div class="${compact ? 'tiny' : 'small'}" style="margin-top:${compact ? 2 : 4}px;${compact ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' : ''}"><span class="dot" style="color:${SUBJ[k].col}"></span> ${compact ? '' : `<b>${SUBJ[k].name}:</b> `}${arr.map(x => esc(BANK[k] && BANK[k].chapters[x - 1] ? BANK[k].chapters[x - 1].n : 'chapter ' + x)).join(', ')}</div>`).join('');
+}
 VIEWS.calendar = {
   nav: 'calendar',
   async render(args, q) {
+    await loadAll();                                                                                   // chapter names for the test syllabi
     if (q && q.d) { A.calM = q.d.slice(0, 7); setTimeout(() => ACT.calday({ dataset: { d: q.d } }), 450); }
     const ym = A.calM || today().slice(0, 7); const [Y, M] = ym.split('-').map(Number);
     const first = new Date(Y, M - 1, 1); const off = (first.getDay() + 6) % 7; const n = new Date(Y, M, 0).getDate();
@@ -4608,7 +4680,7 @@ VIEWS.calendar = {
         <div class="cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="h">${x}</div>`).join('')}${cells.map(d => { if (!d) return '<div></div>'; const ev = eventsOn(d); const jee = ev.some(e => e.type === 'JEE'); return `<button class="d ${d === today() ? 'today' : ''} ${jee ? 'jee' : ''}" data-a="calday" data-d="${d}"><span>${Number(d.slice(8))}</span><span class="dots">${ev.slice(0, 3).map(e => `<i style="background:${evColor(e.type)}"></i>`).join('')}${dc[d] ? `<i style="background:var(--silver);opacity:.6"></i>` : ''}</span></button>`; }).join('')}</div>
         <div class="mini-legend" style="margin-top:12px"><span><i style="background:var(--math)"></i>Theta Mains</span><span><i style="background:var(--mark)"></i>Theta Advanced</span><span><i style="background:var(--bad)"></i>Full Mains / mock</span><span><i style="background:var(--warn)"></i>School</span><span><i style="background:var(--teal)"></i>JEE</span><span><i style="background:var(--silver)"></i>You studied</span></div></div>
       <div class="sec">Coming up</div>
-      <div class="lst">${up.map(e => `<button class="evt" data-a="calday" data-d="${e.date}" style="text-align:left;color:inherit;cursor:pointer;width:100%"><span class="cl" style="background:${evColor(e.type)}"></span><div class="bd"><b>${new Date(e.date + 'T12:00').getDate()}</b><small>${MON[new Date(e.date + 'T12:00').getMonth()].toUpperCase()}</small></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}</div></div><span class="tag t">${ddiff(today(), e.date) === 0 ? 'TODAY' : 'in ' + ddiff(today(), e.date) + 'd'}</span></button>`).join('')}</div>
+      <div class="lst">${up.map(e => `<button class="evt" data-a="calday" data-d="${e.date}" style="text-align:left;color:inherit;cursor:pointer;width:100%"><span class="cl" style="background:${evColor(e.type)}"></span><div class="bd"><b>${new Date(e.date + 'T12:00').getDate()}</b><small>${MON[new Date(e.date + 'T12:00').getMonth()].toUpperCase()}</small></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}</div>${calSyl(e, true)}</div><span class="tag t">${ddiff(today(), e.date) === 0 ? 'TODAY' : 'in ' + ddiff(today(), e.date) + 'd'}</span></button>`).join('')}</div>
       <div class="small dim" style="margin-top:12px">Tests come from your Theta schedule and school date sheet in the planner. Add or edit them in Planner → Marks.</div>
     </div>`;
   }
@@ -4616,9 +4688,10 @@ VIEWS.calendar = {
 ACT.calm = el => { const ym = A.calM || today().slice(0, 7); const [Y, M] = ym.split('-').map(Number); const d = new Date(Y, M - 1 + Number(el.dataset.d), 1); A.calM = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; redraw(); };
 ACT.calday = el => {
   const d = el.dataset.d; const ev = eventsOn(d); const dc = dayCounts();
-  const syl = n => { const s = TH[n]; if (!s) return ''; return Object.entries(s).map(([k, arr]) => `<div class="small" style="margin-top:4px"><span class="dot" style="color:${SUBJ[k].col}"></span> ${arr.map(x => esc(BANK[k] ? BANK[k].chapters[x - 1].n : x)).join(', ')}</div>`).join(''); };
+  if (SUBS.some(k => !BANK[k])) { loadAll().then(() => ACT.calday(el)); return; }
+  const syl = e => calSyl(e, false);
   sheet(`<h3>${fmtD(d)}</h3><div class="small muted" style="margin-bottom:12px">${ddiff(today(), d) > 0 ? `in ${ddiff(today(), d)} days` : ddiff(today(), d) === 0 ? 'Today' : `${-ddiff(today(), d)} days ago`}${dc[d] ? ` · you solved ${dc[d]} questions` : ''}</div>
-    ${ev.length ? ev.map(e => `<div class="evt" style="margin-bottom:8px;align-items:flex-start"><span class="cl" style="background:${evColor(e.type)}"></span><div style="flex:1"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div>${syl(e.name)}${TH[e.name] ? `<button class="btn sm pri" style="margin-top:10px" data-a="calprac" data-n="${esc(e.name)}">${IC.flag}Mock on this syllabus</button>` : ''}</div></div>`).join('') : `<div class="small muted">Nothing scheduled.</div>`}
+    ${ev.length ? ev.map(e => `<div class="evt" style="margin-bottom:8px;align-items:flex-start"><span class="cl" style="background:${evColor(e.type)}"></span><div style="flex:1"><b>${esc(e.name)}</b><div class="small muted">${esc(e.type)}${e.max ? ` · ${e.max} marks` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div>${syl(e)}${TH[e.name] ? `<button class="btn sm pri" style="margin-top:10px" data-a="calprac" data-n="${esc(e.name)}">${IC.flag}Mock on this syllabus</button>` : ''}</div></div>`).join('') : `<div class="small muted">Nothing scheduled.</div>`}
     <div class="grid g2" style="margin-top:12px"><a class="btn" href="#plan">${IC.plan}Plan a day</a><a class="btn" href="#log">${IC.trophy}Enter marks</a></div>`);
 };
 ACT.calprac = el => { A.mb = defaultMB(); applyTheta(A.mb, el.dataset.n); closeSheet(); A.nav('#/mock'); };
