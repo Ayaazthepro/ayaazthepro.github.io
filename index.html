@@ -1721,6 +1721,7 @@ async function setTimer(t) {
 }
 async function initStore() {
   lsLoad(); render(); try { await ensureTaskLogs(); render(); } catch (e) {}
+  try { const n = await final30Clean(); if (n) { render(true); toast(`Planner switched to the Final 30 plan · ${n} old task${n > 1 ? 's' : ''} cleared`); } } catch (e) {}
   if (STANDALONE) {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     window.addEventListener('storage', ev => { if (ev.key === LS_KEY) { lsLoad(); render(true); } });
@@ -1883,7 +1884,7 @@ function viewToday() {
 /* ---------- PLAN ---------- */
 function carryCandidates(date) {
   const out = [];
-  Object.values(S.days).filter(d => d.date < date).sort((a, b) => a.date < b.date ? 1 : -1).forEach(d => (d.tasks || []).forEach(t => { if (!t.done && !t.carriedTo) out.push({ from: d.date, task: t }); }));
+  Object.values(S.days).filter(d => d.date < date).sort((a, b) => a.date < b.date ? 1 : -1).forEach(d => (d.tasks || []).forEach(t => { if (!t.done && !t.carriedTo && !t.dropped) out.push({ from: d.date, task: t }); }));
   return out.slice(0, 20);
 }
 function freshDraft(date) {
@@ -2271,6 +2272,27 @@ async function syncTaskLog(day, t) {
   }
 }
 let pyqMigrated = false;
+/* Final 30 switch (once per device): the old roadmap's unfinished tasks stop showing as carry-overs, and days saved
+   from 21 Dec on keep only the new plan's tasks (plus anything done or added by hand). */
+const F30_CUT = '2026-12-21';
+async function final30Clean() {
+  if (!isTheta() || (S.settings && S.settings.f30clean)) return 0;
+  let n = 0;
+  for (const d of Object.values(S.days)) {
+    let ch = false; const tasks = d.tasks || [];
+    if (d.date < F30_CUT) tasks.forEach(t => { if (!t.done && !t.carriedTo && !t.dropped) { t.dropped = true; ch = true; n++; } });
+    else {
+      const pl = planFor(d.date); const want = pl ? [pl.t1, pl.t2, ...(pl.bonus || [])].filter(Boolean) : [];
+      const keep = tasks.filter(t => t.done || t.added || t.kind === 'custom' || want.includes(t.text));
+      if (keep.length !== tasks.length) { n += tasks.length - keep.length; ch = true; }
+      if (pl) [[pl.t1, 't1'], [pl.t2, 't2']].forEach(([x, k]) => { if (x && !keep.some(t => t.text === x)) { keep.unshift(makeTask(x, k)); ch = true; } });
+      d.tasks = keep;
+    }
+    if (ch) await put('days', d.date, d);
+  }
+  await put('settings', 'f30clean', { at: Date.now(), n });
+  return n;
+}
 async function ensureTaskLogs() {
   if (pyqMigrated) return; pyqMigrated = true;
   for (const d of Object.values(S.days)) for (const t of (d.tasks || [])) { const q = qCounts(t.text); if (t.done && q.P + q.M + q.C > 0 && !['P', 'M', 'C'].some(k => S.pyq[`t-${t.id}-${k}`])) await syncTaskLog(d, t); }
